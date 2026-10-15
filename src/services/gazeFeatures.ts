@@ -34,7 +34,7 @@ const EYE_LOOK = [
   'eyeLookUpRight',
 ];
 
-export const BLINK_THRESHOLD = 0.55;
+export const BLINK_THRESHOLD = 0.75;
 export const FEATURE_COUNT = 26;
 
 interface Eye {

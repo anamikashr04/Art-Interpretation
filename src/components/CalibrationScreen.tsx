@@ -37,6 +37,7 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
       onLog('completed', {
         validationMeanErrorPx: r.meanErrorPx,
         validationMeanErrorPctOfDiagonal: r.meanErrorPct,
+        faceFramePct: r.faceFramePct,
         calibrationPoints: r.pointsUsed,
         samples: r.samplesUsed,
         viewportWidth: r.viewport.width,
@@ -129,6 +130,7 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
               diagonal).
             </p>
             <p>
+              {result.faceFramePct < 60 && `Your face was only detected in ${result.faceFramePct}% of camera frames. Better light on your face usually helps. `}
               {result.meanErrorPct > SUGGEST_RETRY_PCT
                 ? 'That is quite far. You can try again, or continue and use manual selection when needed.'
                 : 'Webcam eye tracking is approximate. You can always select details by hand as well.'}

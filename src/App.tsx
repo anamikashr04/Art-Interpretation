@@ -52,7 +52,7 @@ export default function App() {
   const tracking = useGazeTracking();
 
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const gazeDotRef = useRef<HTMLDivElement | null>(null);
+  const markerRef = useRef<HTMLDivElement | null>(null);
   const selectedRef = useRef<string | null>(null);
   const selectedAtRef = useRef(0);
   const lockedRef = useRef(false);
@@ -127,12 +127,6 @@ export default function App() {
     detector.reset();
     const unsub = tracking.subscribeGaze((est, t) => {
       const s = settingsRef.current;
-      const dot = gazeDotRef.current;
-      if (dot) {
-        dot.style.display = est && s.showGazePoint ? 'block' : 'none';
-        if (est) dot.style.transform = `translate(${est.x}px, ${est.y}px)`;
-      }
-
       const blocked =
         lockedRef.current || speechActiveRef.current || (selectedRef.current !== null && performance.now() - selectedAtRef.current < s.readingHoldMs);
 
@@ -147,6 +141,21 @@ export default function App() {
       } else {
         const trig = detector.update(t, candidateId, est !== null, selectedRef.current);
         if (trig) select(trig.regionId, 'gaze', { dwellMs: trig.dwellMs });
+      }
+
+      // Visible gaze marker with dwell progress (no coordinates are logged).
+      const marker = markerRef.current;
+      if (marker) {
+        if (est && s.showGazeMarker) {
+          const pr = detector.progress(t);
+          const progress = blocked || !pr.candidateId ? 0 : Math.min(1, pr.heldMs / s.dwellMs);
+          marker.style.display = 'block';
+          marker.style.transform = `translate(${Math.round(est.x)}px, ${Math.round(est.y)}px)`;
+          marker.style.setProperty('--p', progress.toFixed(3));
+          marker.dataset.state = blocked ? 'blocked' : 'tracking';
+        } else {
+          marker.style.display = 'none';
+        }
       }
 
       if (s.showRegionOutlines && t - lastDebugAt.current > 100) {
@@ -324,6 +333,7 @@ export default function App() {
       trackingState={trackingState}
       calibration={tracking.calibration}
       delegate={tracking.delegate}
+      takeStats={tracking.takeStats}
     />
   );
 
@@ -465,7 +475,7 @@ export default function App() {
         />
       </div>
 
-      {RESEARCHER && <div ref={gazeDotRef} className="gaze-debug" style={{ display: 'none', left: 0, top: 0 }} aria-hidden="true" />}
+      {mode === 'gaze' && <div ref={markerRef} className="gaze-marker" style={{ display: 'none' }} aria-hidden="true" />}
       {researcherPanel}
     </div>
   );

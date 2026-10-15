@@ -1,3 +1,4 @@
+import { NEEDS_INPUT_MARKER } from '../data/regions';
 import type { Region } from '../types';
 
 /**
@@ -21,9 +22,22 @@ export const SECTION_LABELS = {
 
 export const INTERPRETATION_NOTE = 'This is an interpretation. You may see it differently.';
 
+/** Shown (and read) instead of empty sections when a detail has no approved text yet. */
+export const NO_CONTENT_NOTE = `${NEEDS_INPUT_MARKER} Text for this detail has not been added yet.`;
+
+function hasNoContent(region: Region): boolean {
+  const c = region.content;
+  const all = [...c.observation, ...c.interpretation, ...c.context.map((x) => x.text)];
+  return all.length === 0 || all.every((t) => t.includes(NEEDS_INPUT_MARKER));
+}
+
 export function panelBlocks(region: Region): PanelBlock[] {
   const c = region.content;
   const out: PanelBlock[] = [{ kind: 'title', text: region.title }];
+  if (hasNoContent(region)) {
+    out.push({ kind: 'note', text: NO_CONTENT_NOTE });
+    return out;
+  }
   if (c.observation.length) {
     out.push({ kind: 'section', layer: 'observation', text: SECTION_LABELS.observation });
     c.observation.forEach((t) => out.push({ kind: 'para', layer: 'observation', text: t }));

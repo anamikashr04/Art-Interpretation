@@ -49,6 +49,8 @@ export class GazeEngine {
   private landmarker: FaceLandmarker | null = null;
   private video: HTMLVideoElement | null = null;
   private rafId = 0;
+  private vfcId = 0;
+  private running = false;
   private lastVideoTime = -1;
   private lastTs = 0;
   private listeners = new Set<Listener>();
@@ -94,14 +96,39 @@ export class GazeEngine {
 
   start(video: HTMLVideoElement) {
     if (!this.landmarker) throw new EngineError('runtime', 'Engine not initialised');
+    this.cancelLoop();
     this.video = video;
     this.lastVideoTime = -1;
-    cancelAnimationFrame(this.rafId);
-    const loop = () => {
-      this.rafId = requestAnimationFrame(loop);
-      this.processFrame();
+    this.running = true;
+    // Prefer requestVideoFrameCallback: it fires once per new camera frame,
+    // even when the page is busy. Fall back to requestAnimationFrame.
+    const v = video as HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: () => void) => number;
     };
-    this.rafId = requestAnimationFrame(loop);
+    if (typeof v.requestVideoFrameCallback === 'function') {
+      const onFrame = () => {
+        if (!this.running || this.video !== video) return;
+        this.processFrame();
+        this.vfcId = v.requestVideoFrameCallback!(onFrame);
+      };
+      this.vfcId = v.requestVideoFrameCallback(onFrame);
+    } else {
+      const loop = () => {
+        if (!this.running) return;
+        this.rafId = requestAnimationFrame(loop);
+        this.processFrame();
+      };
+      this.rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  private cancelLoop() {
+    this.running = false;
+    cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+    const v = this.video as (HTMLVideoElement & { cancelVideoFrameCallback?: (id: number) => void }) | null;
+    if (v && this.vfcId && typeof v.cancelVideoFrameCallback === 'function') v.cancelVideoFrameCallback(this.vfcId);
+    this.vfcId = 0;
   }
 
   private processFrame() {
@@ -130,8 +157,7 @@ export class GazeEngine {
   }
 
   stop() {
-    cancelAnimationFrame(this.rafId);
-    this.rafId = 0;
+    this.cancelLoop();
     this.video = null;
   }
 

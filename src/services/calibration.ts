@@ -61,10 +61,16 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** Collect usable feature vectors for `ms` milliseconds. */
+const frameCount = { total: 0, face: 0 };
+
 async function collect(src: FrameSource, ms: number, signal: AbortSignal): Promise<number[][]> {
   const out: number[][] = [];
   const unsub = src.subscribe((f) => {
-    if (f.features) out.push(f.features);
+    frameCount.total++;
+    if (f.features) {
+      frameCount.face++;
+      out.push(f.features);
+    }
   });
   try {
     await sleep(ms, signal);
@@ -82,6 +88,8 @@ export async function runCalibration(
   overrides: Partial<typeof CALIBRATION> = {},
 ): Promise<CalibrationOutput> {
   const C = { ...CALIBRATION, ...overrides };
+  frameCount.total = 0;
+  frameCount.face = 0;
   const samples: LabelledSample[] = [];
   const pts = C.points;
 
@@ -138,6 +146,7 @@ export async function runCalibration(
       meanErrorPct: Math.round((meanErrorPx / diag) * 1000) / 10,
       pointsUsed: pts.length,
       samplesUsed: samples.length,
+      faceFramePct: frameCount.total ? Math.round((frameCount.face / frameCount.total) * 100) : 0,
       viewport: { ...viewport },
     },
   };

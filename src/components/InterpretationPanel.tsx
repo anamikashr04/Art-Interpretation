@@ -65,7 +65,7 @@ export function InterpretationPanel(p: Props) {
                   );
                 if (b.kind === 'note')
                   return (
-                    <p key={i} className="layer-note">
+                    <p key={i} className={`layer-note${b.text.includes(NEEDS_INPUT_MARKER) ? ' empty-note' : ''}`}>
                       {b.text}
                     </p>
                   );

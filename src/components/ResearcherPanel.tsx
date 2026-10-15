@@ -12,15 +12,25 @@ interface Props {
   trackingState: TrackingState;
   calibration: CalibrationResult | null;
   delegate: string | null;
+  takeStats: () => { fps: number; facePct: number; onScreenPct: number };
 }
 
 /**
  * Researcher-only controls. Available only when the page is opened with
  * ?researcher in the URL. Kept separate from the visitor interface.
  */
-export function ResearcherPanel({ open, onClose, settings, onSettings, trackingState, calibration, delegate }: Props) {
+export function ResearcherPanel({ open, onClose, settings, onSettings, trackingState, calibration, delegate, takeStats }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [live, setLive] = useState<{ fps: number; facePct: number; onScreenPct: number } | null>(null);
+
+  // Live tracking diagnostics, refreshed every second while the panel is open.
+  useEffect(() => {
+    if (!open) return;
+    takeStats();
+    const id = window.setInterval(() => setLive(takeStats()), 1000);
+    return () => window.clearInterval(id);
+  }, [open, takeStats]);
 
   useEffect(() => {
     const d = ref.current;
@@ -33,6 +43,7 @@ export function ResearcherPanel({ open, onClose, settings, onSettings, trackingS
 
   const current = sessionLogger.current;
   const placeholders = REGIONS.filter(isPlaceholder).length;
+  const drafts = REGIONS.filter((r) => r.reviewStatus === 'draft').length;
 
   const exportSet = (set: SessionRecord[], fmt: 'json' | 'csv') => {
     if (set.length === 0) return;
@@ -64,13 +75,27 @@ export function ResearcherPanel({ open, onClose, settings, onSettings, trackingS
           <dd>{trackingState}</dd>
           <dt>Landmarker delegate</dt>
           <dd>{delegate ?? '–'}</dd>
+          <dt>Live tracking</dt>
+          <dd>
+            {live && live.fps > 0
+              ? `${live.fps} frames/s · face found in ${live.facePct}% · estimate on screen in ${live.onScreenPct}% of face frames`
+              : 'no camera frames being processed'}
+          </dd>
           <dt>Calibration check</dt>
-          <dd>{calibration ? `${calibration.meanErrorPx} px mean error (${calibration.meanErrorPct}% of diagonal), ${calibration.samplesUsed} samples` : 'not calibrated'}</dd>
+          <dd>
+            {calibration
+              ? `${calibration.meanErrorPx} px mean error (${calibration.meanErrorPct}% of diagonal), ${calibration.samplesUsed} samples, face found in ${calibration.faceFramePct}% of frames`
+              : 'not calibrated'}
+          </dd>
           <dt>Local storage</dt>
           <dd>{sessionLogger.storageAvailable ? 'available' : 'NOT available: events kept in memory for this page only'}</dd>
           <dt>Content</dt>
-          <dd className={placeholders ? 'warn-text' : undefined}>
-            {placeholders ? `${placeholders} of ${REGIONS.length} regions still show [NEEDS INPUT] text` : 'All regions have content'}
+          <dd className={placeholders || drafts ? 'warn-text' : undefined}>
+            {placeholders
+              ? `${placeholders} of ${REGIONS.length} regions still show [NEEDS INPUT] text`
+              : drafts
+                ? `${drafts} of ${REGIONS.length} regions are drafts awaiting your review`
+                : 'All regions approved'}
           </dd>
         </dl>
 
@@ -121,8 +146,8 @@ export function ResearcherPanel({ open, onClose, settings, onSettings, trackingS
         </div>
         <div className="row">
           <label>
-            <input type="checkbox" checked={settings.showGazePoint} onChange={(e) => onSettings({ ...settings, showGazePoint: e.target.checked })} /> Show
-            estimated gaze point
+            <input type="checkbox" checked={settings.showGazeMarker} onChange={(e) => onSettings({ ...settings, showGazeMarker: e.target.checked })} /> Show
+            gaze marker on the painting (visible to participants)
           </label>
         </div>
 

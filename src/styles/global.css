@@ -28,6 +28,13 @@ body,
   height: 100%;
 }
 
+/* #root paints over the hidden camera <video> used for tracking (z-index -1). */
+#root {
+  position: relative;
+  z-index: 0;
+  background: var(--bg);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -438,16 +445,44 @@ button {
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
-.gaze-debug {
+.gaze-marker {
   position: fixed;
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -9px;
-  border-radius: 50%;
-  border: 2px solid #ff2d55;
-  background: rgba(255, 45, 85, 0.25);
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
   pointer-events: none;
   z-index: 40;
+  --p: 0;
+  transition: opacity 150ms ease;
+  will-change: transform;
+}
+/* Ring: fills clockwise as the dwell time builds up. */
+.gaze-marker::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 360deg), rgba(30, 29, 27, 0.45) 0);
+  -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px);
+  mask: radial-gradient(circle, transparent 15px, #000 16px);
+  filter: drop-shadow(0 0 1.5px #fffdf9) drop-shadow(0 0 1px #fffdf9);
+}
+.gaze-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #fffdf9;
+}
+.gaze-marker[data-state='blocked'] {
+  opacity: 0.6;
 }
 .debug-readout {
   position: absolute;
@@ -526,16 +561,15 @@ button {
   padding-left: 14px;
   border-left: 2px solid var(--accent-soft);
 }
-.panel .layer-source.placeholder {
-  padding: 2px 8px;
+.panel .layer-note.empty-note {
+  margin-top: 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  font-size: 16px;
+  color: var(--ink-3);
 }
 .panel .placeholder {
-  color: var(--ink-2);
-  font-style: normal;
-  background: repeating-linear-gradient(-45deg, transparent 0 8px, rgba(156, 74, 47, 0.05) 8px 16px);
-  border: 1px dashed var(--line);
-  padding: 10px 12px;
-  border-radius: 6px;
+  color: var(--ink-3) !important;
 }
 .panel-section {
   margin-top: 24px;

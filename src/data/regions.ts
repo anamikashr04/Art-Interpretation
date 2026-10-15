@@ -1,4 +1,4 @@
-import type { Polygon, Region, RegionContent } from '../types';
+import type { Polygon, Region } from '../types';
 import { ARTWORK } from './artwork';
 
 /*
@@ -10,7 +10,15 @@ import { ARTWORK } from './artwork';
  * (services/panelContent.ts), so it reads exactly the visible text.
  *
  * ---------------------------------------------------------------
- * CONTENT STATUS: [NEEDS INPUT]
+ * CONTENT STATUS (15 Oct 2026): DRAFT, written by Claude at the
+ * researcher's request, awaiting her review (reviewStatus: 'draft').
+ *  - observation: describes only what is visible in the supplied image.
+ *  - interpretation: possible readings, shown as interpretation.
+ *  - context: only statements found in the cited sources. Regions with
+ *    no verified context have an empty list (section hidden).
+ * Set reviewStatus to 'approved' after checking each region.
+ *
+ * Earlier status note:
  * The LOOK CLOSER presentation was not available when this file was
  * written. The region list below is the candidate list from the build
  * specification, traced on the supplied image. No interpretation text
@@ -28,12 +36,6 @@ import { ARTWORK } from './artwork';
 
 export const NEEDS_INPUT_MARKER = '[NEEDS INPUT]';
 
-/** Placeholder content for a region until approved text is supplied. */
-const NEEDS_INPUT = (what: string): RegionContent => ({
-  observation: [`${NEEDS_INPUT_MARKER} Observation for ${what}.`],
-  interpretation: [`${NEEDS_INPUT_MARKER} Interpretation for ${what}.`],
-  context: [{ text: `${NEEDS_INPUT_MARKER} Verified context for ${what}.`, source: NEEDS_INPUT_MARKER }],
-});
 
 /** Convert a polygon traced in source-image pixels to artwork-relative coordinates. */
 function px(points: Array<[number, number]>): Polygon {
@@ -56,7 +58,22 @@ export const REGIONS: Region[] = [
         [250, 300],
       ]),
     ],
-    content: NEEDS_INPUT("Damayanti's face and gaze"),
+    content: {
+      observation: [
+        'Damayanti tilts her head and rests her cheek against her fingers. Her eyes are turned towards the swan on the pedestal.',
+        'Her dark hair is drawn back, with a pink flower tucked into it.',
+      ],
+      interpretation: [
+        'Her resting head and lowered eyes can be read as quiet listening, or as someone lost in thought about what she is hearing.',
+      ],
+      context: [
+        {
+          text: 'Ravi Varma painted Damayanti more than once, following her life from a young girl to a married woman.',
+          source: 'Google Arts & Culture, “Damayanti And Hamsam”, Raja Ravi Varma, 1899 (description by the Sandeep & Gitanjali Maini Foundation)',
+        },
+      ],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -79,7 +96,16 @@ export const REGIONS: Region[] = [
         [328, 508],
       ]),
     ],
-    content: NEEDS_INPUT('the hand and gesture'),
+    content: {
+      observation: [
+        'One hand is raised to her cheek. Her other arm rests along the stone ledge, with her hands close to the edge where the swan stands.',
+      ],
+      interpretation: [
+        'The hand at the cheek is often read as a pose of thought or longing. Leaning on the ledge also brings her closer to the swan, as if she is listening carefully.',
+      ],
+      context: [],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -102,7 +128,16 @@ export const REGIONS: Region[] = [
         [158, 1016],
       ]),
     ],
-    content: NEEDS_INPUT('the jewellery'),
+    content: {
+      observation: [
+        'A long string of pearls hangs from her neck. She wears earrings, bangles on both wrists, and an anklet on her bare foot.',
+      ],
+      interpretation: [
+        'The jewellery is fine but not heavy. It may hint at her royal status without drawing attention away from her face and the swan.',
+      ],
+      context: [],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -129,7 +164,16 @@ export const REGIONS: Region[] = [
         [192, 400],
       ]),
     ],
-    content: NEEDS_INPUT('the sari and its detailing'),
+    content: {
+      observation: [
+        'She wears a deep red sari with a gold border over a pink blouse. The border crosses her body diagonally and the cloth falls in folds to her feet.',
+      ],
+      interpretation: [
+        'The strong red makes her the first thing many viewers notice. Some read the colour as a sign of emotion or longing.',
+      ],
+      context: [],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -152,7 +196,21 @@ export const REGIONS: Region[] = [
         [478, 322],
       ]),
     ],
-    content: NEEDS_INPUT('the Hamsa'),
+    content: {
+      observation: [
+        'A white swan stands on a large green leaf on top of the pedestal. Its neck curves and its head turns towards Damayanti, with its wings slightly raised.',
+      ],
+      interpretation: [
+        'The swan bends towards her as if it is in the middle of speaking. You can read the painting as the moment the message is delivered.',
+      ],
+      context: [
+        {
+          text: 'In the Mahabharata, King Nala catches a swan with golden wings. It promises to speak of him to Damayanti, flies to her city, and tells her about Nala in human speech.',
+          source: 'Mahabharata, Vana Parva, Section LIII, translated by K. M. Ganguli',
+        },
+      ],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -176,7 +234,16 @@ export const REGIONS: Region[] = [
         [412, 1040],
       ]),
     ],
-    content: NEEDS_INPUT('the column, pedestal and carved details'),
+    content: {
+      observation: [
+        'A tall fluted column with a base carved in petal shapes rises behind her. On the right, an octagonal pedestal with carved panels holds up the swan. She stands on pale stone steps.',
+      ],
+      interpretation: [
+        'The heavy stone forms frame the two figures on either side, so the open space between Damayanti and the swan becomes the centre of the picture.',
+      ],
+      context: [],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
   {
@@ -199,7 +266,16 @@ export const REGIONS: Region[] = [
         [412, 1200],
       ]),
     ],
-    content: NEEDS_INPUT('the garden, water and overall composition'),
+    content: {
+      observation: [
+        'Behind the terrace, trees in reds and browns fill the background. In the lower right, pink lotus buds rise from a pond, and a lotus leaf lies on the step at the bottom left.',
+      ],
+      interpretation: [
+        'The quiet garden gives the scene a private, calm mood, as if this conversation is happening away from the rest of the palace.',
+      ],
+      context: [],
+    },
+    reviewStatus: 'draft',
     related: [],
   },
 ];

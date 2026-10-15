@@ -37,6 +37,8 @@ export interface Region {
    * never presented as facts. Empty layers are not shown or narrated.
    */
   content: RegionContent;
+  /** 'draft' until the researcher has reviewed and approved the text. */
+  reviewStatus: 'draft' | 'approved';
   /**
    * Optional ordered list of region ids to suggest after this one.
    * Leave empty to use the default exploration order.
@@ -104,6 +106,8 @@ export interface CalibrationResult {
   meanErrorPct: number;
   pointsUsed: number;
   samplesUsed: number;
+  /** Share of camera frames in which a usable face was found during calibration (0-100). */
+  faceFramePct: number;
   viewport: { width: number; height: number };
 }
 
@@ -160,5 +164,5 @@ export interface AppSettings {
   readingHoldMs: number;
   cooldownMs: number;
   showRegionOutlines: boolean;
-  showGazePoint: boolean;
+  showGazeMarker: boolean;
 }

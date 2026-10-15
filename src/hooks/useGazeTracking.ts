@@ -33,9 +33,25 @@ export function useGazeTracking() {
   const [calibration, setCalibration] = useState<CalibrationResult | null>(null);
   const [delegate, setDelegate] = useState<'GPU' | 'CPU' | null>(null);
   const facePresentRef = useRef(false);
+  const stats = useRef({ frames: 0, face: 0, valid: 0, since: performance.now() });
+
+  /** Live tracking diagnostics since the last call (for researcher mode). */
+  const takeStats = useCallback(() => {
+    const s = stats.current;
+    const secs = Math.max((performance.now() - s.since) / 1000, 0.001);
+    const out = {
+      fps: Math.round(s.frames / secs),
+      facePct: s.frames ? Math.round((s.face / s.frames) * 100) : 0,
+      onScreenPct: s.face ? Math.round((s.valid / s.face) * 100) : 0,
+    };
+    stats.current = { frames: 0, face: 0, valid: 0, since: performance.now() };
+    return out;
+  }, []);
 
   const onFrame = useCallback((frame: FaceFrame) => {
     const has = frame.features !== null;
+    stats.current.frames++;
+    if (has) stats.current.face++;
     if (has) {
       lastFaceAt.current = frame.t;
       if (faceCount.current < GAZE.faceFramesRequired) {
@@ -56,6 +72,7 @@ export function useGazeTracking() {
       const w = window.innerWidth, h = window.innerHeight, tol = GAZE.offscreenTolerance;
       const valid = Number.isFinite(p.x) && Number.isFinite(p.y) && p.x > -w * tol && p.x < w * (1 + tol) && p.y > -h * tol && p.y < h * (1 + tol);
       if (valid) {
+        stats.current.valid++;
         const s = filterRef.current.filter(p.x, p.y, frame.t);
         estimate = { t: frame.t, x: s.x, y: s.y };
       }
@@ -77,7 +94,18 @@ export function useGazeTracking() {
           video.muted = true;
           video.playsInline = true;
           video.setAttribute('aria-hidden', 'true');
-          Object.assign(video.style, { position: 'fixed', width: '2px', height: '2px', opacity: '0', pointerEvents: 'none', left: '0', top: '0' });
+          // Kept at a normal size and fully opaque, but painted behind the app
+          // (#root has its own background and stacking context). Browsers may
+          // stop updating videos that are tiny or transparent.
+          Object.assign(video.style, {
+            position: 'fixed',
+            width: '160px',
+            height: '120px',
+            left: '0',
+            bottom: '0',
+            zIndex: '-1',
+            pointerEvents: 'none',
+          });
           document.body.appendChild(video);
           videoRef.current = video;
         }
@@ -174,6 +202,7 @@ export function useGazeTracking() {
     init,
     calibrate,
     subscribeGaze,
+    takeStats,
     pause,
     resume,
     shutdown,

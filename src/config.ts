@@ -15,7 +15,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   /** Minimum gap between two gaze-triggered selections. */
   cooldownMs: 1500,
   showRegionOutlines: false,
-  showGazePoint: false,
+  /** Visible marker on the painting where the gaze estimate falls, with dwell progress. */
+  showGazeMarker: true,
 };
 
 export const GAZE = {
@@ -23,15 +24,15 @@ export const GAZE = {
   dwellGapToleranceMs: 300,
   /** Hysteresis: the current candidate is kept while gaze stays within this
    *  distance of it (fraction of artwork width). */
-  regionMargin: 0.04,
+  regionMargin: 0.06,
   /** Tracking is reported as temporarily unavailable after this long without a usable face. */
-  lostAfterMs: 800,
+  lostAfterMs: 1500,
   /** Frames with a face required before calibration can begin. */
   faceFramesRequired: 15,
   /** Predictions further than this fraction outside the viewport are treated as invalid. */
-  offscreenTolerance: 0.1,
+  offscreenTolerance: 0.25,
   /** One Euro filter parameters for smoothing gaze estimates (pixels). */
-  smoothing: { minCutoff: 0.8, beta: 0.004, dCutoff: 1.0 },
+  smoothing: { minCutoff: 0.6, beta: 0.003, dCutoff: 1.0 },
 };
 
 export const CALIBRATION = {
