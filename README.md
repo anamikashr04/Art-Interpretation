@@ -3,7 +3,7 @@
 A gaze-responsive interpretation prototype for **Hamse Damayanti** (Raja Ravi Varma, 1899).
 M.Des Capstone Project, NIFT Mumbai. Prototype 1 of 2. Research artefact for controlled participant testing.
 
-> **Content status: [NEEDS INPUT].** Every interpretation in `src/data/regions.ts` is a placeholder. The LOOK CLOSER deck was not available when this was built. See `docs/IMPLEMENTATION_SPEC.md`.
+> **Content status: DRAFT (15 Oct 2026).** At the researcher's request, `src/data/regions.ts` holds draft text written by Claude: observations describe only what is visible in the image; interpretations are framed as possible readings; context appears only where a source was found (Mahabharata, Vana Parva LIII, trans. K. M. Ganguli; Google Arts & Culture entry "Damayanti And Hamsam"). Every region is marked `reviewStatus: 'draft'` until the researcher approves it. The LOOK CLOSER deck has not yet been supplied.
 
 ---
 
@@ -259,3 +259,9 @@ See `tests/e2e/README.md`.
 ## 20. Third-party licences
 
 See `LICENSES.md`.
+
+## Gaze marker and diagnostics (added 15 Oct 2026)
+
+- In gaze mode a marker shows where the estimate falls on screen. Its ring fills as dwell builds; it dims while gaze cannot change the detail (reading hold, narration, Gaze Lock). Researcher mode can turn it off. No coordinates are logged.
+- Researcher mode shows live tracking: frames per second, % of frames with a usable face, % of estimates on screen. The calibration result also reports how often the face was found.
+- Changes made after the first live test showed "face not visible": the camera video used for tracking is now full size behind the app (browsers can stop updating tiny or transparent videos), frames are read with `requestVideoFrameCallback`, the blink filter is less strict, and tracking is reported lost only after 1.5 s.
