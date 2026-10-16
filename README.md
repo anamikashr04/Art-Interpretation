@@ -265,3 +265,10 @@ See `LICENSES.md`.
 - In gaze mode a marker shows where the estimate falls on screen. Its ring fills as dwell builds; it dims while gaze cannot change the detail (reading hold, narration, Gaze Lock). Researcher mode can turn it off. No coordinates are logged.
 - Researcher mode shows live tracking: frames per second, % of frames with a usable face, % of estimates on screen. The calibration result also reports how often the face was found.
 - Changes made after the first live test showed "face not visible": the camera video used for tracking is now full size behind the app (browsers can stop updating tiny or transparent videos), frames are read with `requestVideoFrameCallback`, the blink filter is less strict, and tracking is reported lost only after 1.5 s.
+
+## Changes on 16 Oct 2026 (after first live test)
+
+- The painting is labelled as the **eye tracking area**, is outlined while gaze is on it, and the gaze marker appears only over the painting.
+- Gaze keeps updating the detail as the visitor looks around, including while audio plays. Only Gaze Lock and the 4 s reading hold stop it.
+- **Read aloud** toggle in the panel (off by default, the participant turns it on). When on, every newly opened detail is read automatically, exactly as shown.
+- Narration prefers Indian English (en-IN) voices and natural-sounding neural voices. The best voices are in **Microsoft Edge** ("Microsoft Neerja Online (Natural)" and "Microsoft Prabhat Online (Natural)", English (India)). Researcher mode has a voice picker with a Test button. Voice quality depends on the browser and operating system; the app cannot add voices the browser does not have.
