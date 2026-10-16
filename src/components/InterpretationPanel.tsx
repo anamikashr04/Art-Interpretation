@@ -14,6 +14,8 @@ interface Props {
   explored: ReadonlySet<string>;
   suggestion: Region | null;
   locked: boolean;
+  readAloud: boolean;
+  onToggleReadAloud: () => void;
   speech: { state: SpeechState; error: string | null };
   onListen: () => void;
   onPause: () => void;
@@ -87,7 +89,7 @@ export function InterpretationPanel(p: Props) {
               <h2>Take a moment with the painting.</h2>
               {p.gazeMode ? (
                 <>
-                  <p>Look at any part of it. When your gaze rests on a detail, information about it appears here.</p>
+                  <p>Look at any part of the painting. When your gaze rests on a detail, information about it appears here and changes as you look around.</p>
                   <p>You can also select a detail by clicking it or choosing from the list below.</p>
                 </>
               ) : (
@@ -99,6 +101,8 @@ export function InterpretationPanel(p: Props) {
 
         {p.selected && (
           <AudioControls
+            readAloud={p.readAloud}
+            onToggleReadAloud={p.onToggleReadAloud}
             state={p.speech.state}
             error={p.speech.error}
             onListen={p.onListen}

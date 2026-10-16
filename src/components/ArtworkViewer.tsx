@@ -15,6 +15,8 @@ interface Props {
   flash: { regionId: string; key: number } | null;
   onSelect: (regionId: string) => void;
   debug: DebugInfo | null;
+  /** In gaze mode, label the painting as the eye-tracking area. */
+  gazeMode?: boolean;
 }
 
 function polygonPoints(shape: Region['shapes'][number]) {
@@ -32,7 +34,7 @@ function centroid(region: Region) {
  * bounding rectangle is the coordinate system for gaze and pointer mapping.
  * Region boundaries are invisible during normal use.
  */
-export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug }: Props) {
+export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeMode = false }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -80,7 +82,13 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug }: Pro
   const flashRegion = activeFlash ? regions.find((r) => r.id === activeFlash.regionId) : null;
 
   return (
-    <section className="stage" ref={stageRef} aria-label="Painting">
+    <section className="stage" ref={stageRef} aria-label="Painting" data-gaze-mode={gazeMode}>
+      {gazeMode && (
+        <p className="stage-hint">
+          <strong>Eye tracking area</strong>
+          Look anywhere on the painting. Hold your gaze on a detail until the ring fills.
+        </p>
+      )}
       {loadError ? (
         <div className="alert art-error" role="alert">
           The artwork image could not be loaded. Check that public{ARTWORK.imageSrc} exists.

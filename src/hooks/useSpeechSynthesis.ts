@@ -19,17 +19,48 @@ function splitSentences(paragraphs: string[]): string[] {
     .filter(Boolean);
 }
 
+export const VOICE_STORAGE_KEY = 'look-closer:voice:v1';
+
+/** Neural ("Natural"/"Online") voices sound far less robotic than the older system voices. */
+function isNatural(v: SpeechSynthesisVoice): boolean {
+  return /natural|online|neural/i.test(v.name);
+}
+
+/**
+ * Ranks the English voices this browser offers. Indian English (en-IN)
+ * comes first, and natural-sounding neural voices are preferred.
+ * Which voices exist depends on the browser and operating system:
+ * Microsoft Edge offers "Microsoft Neerja Online (Natural) - English (India)"
+ * and "Microsoft Prabhat Online (Natural) - English (India)".
+ */
+export function rankedEnglishVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const score = (v: SpeechSynthesisVoice) => {
+    const lang = v.lang.toLowerCase().replace('_', '-');
+    let s = 0;
+    if (lang === 'en-in') s += 100;
+    else if (lang === 'en-gb') s += 40;
+    else if (lang === 'en-us') s += 30;
+    if (isNatural(v)) s += 60;
+    if (/google/i.test(v.name)) s += 15;
+    if (/neerja/i.test(v.name)) s += 3;
+    return s;
+  };
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang?.toLowerCase().startsWith('en'))
+    .sort((a, b) => score(b) - score(a));
+}
+
 function pickVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices();
-  const english = voices.filter((v) => v.lang?.toLowerCase().startsWith('en'));
-  const prefer = ['en-in', 'en-gb', 'en-us'];
-  for (const lang of prefer) {
-    const local = english.find((v) => v.lang.toLowerCase() === lang && v.localService);
-    if (local) return local;
-    const any = english.find((v) => v.lang.toLowerCase() === lang);
-    if (any) return any;
+  const ranked = rankedEnglishVoices();
+  let chosen: string | null = null;
+  try {
+    chosen = localStorage.getItem(VOICE_STORAGE_KEY);
+  } catch {
+    /* storage unavailable */
   }
-  return english[0] ?? null;
+  return (chosen && ranked.find((v) => v.name === chosen)) || ranked[0] || null;
 }
 
 export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) => void) {
@@ -62,7 +93,7 @@ export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) =
   );
 
   const speak = useCallback(
-    (paragraphs: string[], action: 'listen' | 'replay' = 'listen') => {
+    (paragraphs: string[], action: 'listen' | 'replay' | 'auto' = 'listen') => {
       if (!supported) return;
       runId.current++;
       const id = runId.current;
@@ -85,7 +116,9 @@ export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) =
         } else {
           u.lang = 'en-IN';
         }
-        u.rate = 0.95;
+        // Natural voices sound best at normal speed; older voices a little slower.
+        u.rate = voice && isNatural(voice) ? 1 : 0.92;
+        u.pitch = 1;
         u.onstart = () => {
           if (id !== runId.current) return;
           if (!started) {

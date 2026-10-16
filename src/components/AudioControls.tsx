@@ -1,6 +1,8 @@
 import type { SpeechState } from '../types';
 
 interface Props {
+  readAloud: boolean;
+  onToggleReadAloud: () => void;
   state: SpeechState;
   error: string | null;
   onListen: () => void;
@@ -19,7 +21,7 @@ const STATUS: Record<SpeechState, string> = {
   error: '',
 };
 
-export function AudioControls({ state, error, onListen, onPause, onResume, onReplay, onStop }: Props) {
+export function AudioControls({ readAloud, onToggleReadAloud, state, error, onListen, onPause, onResume, onReplay, onStop }: Props) {
   const unsupported = state === 'unsupported';
   const active = state === 'speaking' || state === 'paused' || state === 'starting';
   return (
@@ -27,6 +29,12 @@ export function AudioControls({ state, error, onListen, onPause, onResume, onRep
       <p className="section-label" id="audio-label">
         Listen
       </p>
+      <div className="read-aloud-row">
+        <button className="btn btn-small" aria-pressed={readAloud} onClick={onToggleReadAloud} disabled={unsupported}>
+          {readAloud ? 'Read aloud: on' : 'Read aloud: off'}
+        </button>
+        <span className="lock-hint">{readAloud ? 'Each detail you open is read to you.' : 'Turn on to hear each detail as it opens.'}</span>
+      </div>
       <div className="audio-row" role="group" aria-label="Audio narration controls">
         <button className="btn btn-small" onClick={onListen} disabled={unsupported || active}>
           Listen

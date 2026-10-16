@@ -82,6 +82,8 @@ export default function App() {
   const speechActiveRef = useRef(false);
   const speechStopRef = useRef(speech.stop);
   speechStopRef.current = speech.stop;
+  const speechSpeakRef = useRef(speech.speak);
+  speechSpeakRef.current = speech.speak;
   speechActiveRef.current = speech.state === 'speaking' || speech.state === 'paused' || speech.state === 'starting';
 
   const selected = selectedId ? REGION_BY_ID[selectedId] ?? null : null;
@@ -103,6 +105,9 @@ export default function App() {
       setHistory((h) => [...h, { regionId, source, at: sessionLogger.elapsed() }]);
       setFlash({ regionId, key: performance.now() });
       detectorRef.current.reset();
+      // Read-aloud mode (turned on by the participant): each newly opened
+      // detail is read automatically, exactly as displayed.
+      if (changed && settingsRef.current.readAloud) speechSpeakRef.current(narrationText(REGION_BY_ID[regionId]), 'auto');
     },
     [],
   );
@@ -127,14 +132,22 @@ export default function App() {
     detector.reset();
     const unsub = tracking.subscribeGaze((est, t) => {
       const s = settingsRef.current;
-      const blocked =
-        lockedRef.current || speechActiveRef.current || (selectedRef.current !== null && performance.now() - selectedAtRef.current < s.readingHoldMs);
+      // Gaze keeps updating the detail as the visitor looks around. Only Gaze
+      // Lock and a short reading hold after each change stop it.
+      const blocked = lockedRef.current || (selectedRef.current !== null && performance.now() - selectedAtRef.current < s.readingHoldMs);
 
       let candidateId: string | null = null;
-      if (est && frameRef.current) {
-        const p = viewportToArtwork(est.x, est.y, frameRef.current.getBoundingClientRect());
-        if (p) candidateId = findCandidate(REGIONS, p, detector.progress(t).candidateId, GAZE.regionMargin, ASPECT)?.id ?? null;
+      let onPainting = false;
+      const frame = frameRef.current;
+      if (est && frame) {
+        const p = viewportToArtwork(est.x, est.y, frame.getBoundingClientRect());
+        if (p) {
+          onPainting = p.x >= -0.03 && p.x <= 1.03 && p.y >= -0.02 && p.y <= 1.02;
+          candidateId = findCandidate(REGIONS, p, detector.progress(t).candidateId, GAZE.regionMargin, ASPECT)?.id ?? null;
+        }
       }
+      // The painting is the only tracking area: outline it while gaze is on it.
+      if (frame) frame.dataset.gaze = onPainting ? 'on' : 'off';
 
       if (blocked) {
         detector.reset();
@@ -146,7 +159,7 @@ export default function App() {
       // Visible gaze marker with dwell progress (no coordinates are logged).
       const marker = markerRef.current;
       if (marker) {
-        if (est && s.showGazeMarker) {
+        if (est && onPainting && s.showGazeMarker) {
           const pr = detector.progress(t);
           const progress = blocked || !pr.candidateId ? 0 : Math.min(1, pr.heldMs / s.dwellMs);
           marker.style.display = 'block';
@@ -309,6 +322,14 @@ export default function App() {
     setScreen('welcome');
   };
 
+  const toggleReadAloud = () => {
+    const next = !settings.readAloud;
+    updateSettings({ ...settings, readAloud: next });
+    sessionLogger.log('audio', { action: next ? 'read_aloud_on' : 'read_aloud_off', regionId: selectedId });
+    if (next && selected) speech.speak(narrationText(selected), 'auto');
+    if (!next) speech.stop();
+  };
+
   const toggleLock = () => {
     const next = !locked;
     setLocked(next);
@@ -454,6 +475,7 @@ export default function App() {
           flash={flash}
           onSelect={(id) => select(id, 'manual', { method: 'pointer' satisfies ManualMethod })}
           debug={RESEARCHER ? debug : null}
+          gazeMode={mode === 'gaze'}
         />
         <InterpretationPanel
           gazeMode={mode === 'gaze'}
@@ -470,6 +492,8 @@ export default function App() {
           onReplay={() => selected && speech.speak(narrationText(selected), 'replay')}
           onStop={() => speech.stop()}
           onToggleLock={toggleLock}
+          readAloud={settings.readAloud}
+          onToggleReadAloud={toggleReadAloud}
           onManualSelect={(id, method) => select(id, 'manual', { method })}
           onRecommendationSelect={(id) => select(id, 'recommendation')}
         />

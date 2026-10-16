@@ -391,6 +391,41 @@ button {
   user-select: none;
   -webkit-user-drag: none;
 }
+.art-frame {
+  transition: box-shadow 200ms ease;
+}
+.art-frame[data-gaze='on'] {
+  box-shadow: 0 0 0 3px var(--accent), 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+.stage-hint {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  max-width: 190px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.stage-hint strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+@media (max-width: 1100px) {
+  .stage-hint {
+    display: none;
+  }
+}
+.read-aloud-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
 .art-frame[data-hover='true'] {
   cursor: pointer;
 }
@@ -851,4 +886,7 @@ dialog.research::backdrop {
     animation: none;
     border-top-color: var(--accent);
   }
+}
+.panel-intro h2 + p {
+  margin-top: 12px;
 }

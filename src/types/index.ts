@@ -165,4 +165,6 @@ export interface AppSettings {
   cooldownMs: number;
   showRegionOutlines: boolean;
   showGazeMarker: boolean;
+  /** Read each newly opened detail aloud automatically (participant's choice). */
+  readAloud: boolean;
 }

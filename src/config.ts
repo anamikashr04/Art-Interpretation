@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showRegionOutlines: false,
   /** Visible marker on the painting where the gaze estimate falls, with dwell progress. */
   showGazeMarker: true,
+  /** Off until the participant turns it on. */
+  readAloud: false,
 };
 
 export const GAZE = {
