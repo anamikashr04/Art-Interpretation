@@ -62,6 +62,9 @@ export interface RegionContent {
   context: ContextItem[];
 }
 
+/** Participant-facing language for text and narration. */
+export type Lang = 'en' | 'hi';
+
 export type InteractionSource = 'gaze' | 'manual' | 'recommendation';
 
 export type ManualMethod = 'pointer' | 'keyboard' | 'list';
@@ -167,4 +170,6 @@ export interface AppSettings {
   showGazeMarker: boolean;
   /** Read each newly opened detail aloud automatically (participant's choice). */
   readAloud: boolean;
+  /** Language of the detail text and narration. */
+  lang: Lang;
 }

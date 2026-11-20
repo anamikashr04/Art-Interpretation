@@ -1,24 +1,21 @@
 import { useState } from 'react';
-import { ARTWORK, REFLECTION_QUESTION } from '../data/artwork';
+import { ARTWORK } from '../data/artwork';
+import { UI, localizeRegion } from '../i18n';
 import { REGION_BY_ID } from '../data/regions';
-import type { ExplorationEntry, InteractionSource } from '../types';
+import type { ExplorationEntry, Lang } from '../types';
 
 interface Props {
   history: ExplorationEntry[];
   onFinish: (reflection: string) => void;
+  lang?: Lang;
 }
-
-const HOW: Record<InteractionSource, string> = {
-  gaze: 'by looking',
-  manual: 'selected',
-  recommendation: 'from Explore next',
-};
 
 /**
  * Shows only the details the participant actually opened, in the order
  * they first opened them. No scores, rankings or profiles.
  */
-export function ExplorationSummary({ history, onFinish }: Props) {
+export function ExplorationSummary({ history, onFinish, lang = 'en' }: Props) {
+  const t = UI[lang];
   const [text, setText] = useState('');
   const firstVisits: ExplorationEntry[] = [];
   const seen = new Set<string>();
@@ -30,41 +27,41 @@ export function ExplorationSummary({ history, onFinish }: Props) {
   }
 
   return (
-    <main className="screen-center">
+    <main className="screen-center" lang={lang}>
       <div className="intro">
-        <p className="eyebrow">Your exploration</p>
+        <p className="eyebrow">{t.summaryEyebrow}</p>
         <h2 style={{ marginTop: 8 }}>{ARTWORK.title}</h2>
         {firstVisits.length > 0 ? (
           <>
             <p className="lead" style={{ marginTop: 12 }}>
-              The details you opened, in the order you first opened them.
+              {t.summaryLead}
             </p>
             <ol className="journey">
               {firstVisits.map((h) => (
                 <li key={h.regionId}>
-                  <span>{REGION_BY_ID[h.regionId]?.title ?? h.regionId}</span>
-                  <span className="how">{HOW[h.source]}</span>
+                  <span>{REGION_BY_ID[h.regionId] ? localizeRegion(REGION_BY_ID[h.regionId], lang).title : h.regionId}</span>
+                  <span className="how">{t.how[h.source]}</span>
                 </li>
               ))}
             </ol>
           </>
         ) : (
           <p className="lead" style={{ marginTop: 12 }}>
-            You did not open any details this time.
+            {t.summaryNone}
           </p>
         )}
 
         <label className="field-label" htmlFor="reflection">
-          {REFLECTION_QUESTION}
+          {t.reflection}
         </label>
         <p className="field-hint" id="reflection-hint">
-          Optional. Stays on this device as part of the research notes.
+          {t.reflectionHint}
         </p>
         <textarea id="reflection" aria-describedby="reflection-hint" value={text} onChange={(e) => setText(e.target.value)} />
 
         <div className="actions">
           <button className="btn btn-primary" onClick={() => onFinish(text)}>
-            Finish
+            {t.finish}
           </button>
         </div>
       </div>

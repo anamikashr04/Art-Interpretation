@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArtworkViewer, type DebugInfo } from './components/ArtworkViewer';
+import { ArtworkViewer, type DebugInfo, type HighlightHandle } from './components/ArtworkViewer';
 import { CalibrationScreen } from './components/CalibrationScreen';
 import { CameraPermission } from './components/CameraPermission';
 import { ExplorationSummary } from './components/ExplorationSummary';
-import { InterpretationPanel } from './components/InterpretationPanel';
+import { Reader } from './components/Reader';
 import { ResearcherPanel } from './components/ResearcherPanel';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { DEFAULT_SETTINGS, GAZE, STORAGE_KEYS } from './config';
-import { ARTWORK, REFLECTION_QUESTION } from './data/artwork';
+import { ARTWORK } from './data/artwork';
+import { UI } from './i18n';
 import { DEFAULT_ORDER, REGION_BY_ID, REGIONS } from './data/regions';
 import { useCamera } from './hooks/useCamera';
 import { useGazeTracking } from './hooks/useGazeTracking';
-import { useSpeechSynthesis } from './hooks/useSpeechSynthesis';
+import { useNarration } from './hooks/useNarration';
 import { DwellDetector } from './services/dwell';
-import { narrationText } from './services/panelContent';
 import { recommend } from './services/recommendationEngine';
 import { findCandidate, viewportToArtwork } from './services/regionMapping';
 import { sessionLogger } from './services/sessionLogger';
-import type { AppSettings, ExplorationEntry, InteractionSource, ManualMethod, TrackingState } from './types';
+import type { AppSettings, ExplorationEntry, InteractionSource, Lang, ManualMethod, TrackingState } from './types';
 
 type Screen = 'welcome' | 'camera' | 'calibration' | 'experience' | 'summary' | 'end';
 type Mode = 'gaze' | 'manual';
@@ -53,6 +53,7 @@ export default function App() {
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const markerRef = useRef<HTMLDivElement | null>(null);
+  const highlightRef = useRef<HighlightHandle | null>(null);
   const selectedRef = useRef<string | null>(null);
   const selectedAtRef = useRef(0);
   const lockedRef = useRef(false);
@@ -76,14 +77,14 @@ export default function App() {
   };
 
   // ---------- Narration ----------
-  const speech = useSpeechSynthesis((action, detail) => {
+  const speech = useNarration((action, detail) => {
     sessionLogger.log('audio', { action, regionId: selectedRef.current, detail: detail ?? null });
   });
   const speechActiveRef = useRef(false);
   const speechStopRef = useRef(speech.stop);
   speechStopRef.current = speech.stop;
-  const speechSpeakRef = useRef(speech.speak);
-  speechSpeakRef.current = speech.speak;
+  const speechPlayRef = useRef(speech.play);
+  speechPlayRef.current = speech.play;
   speechActiveRef.current = speech.state === 'speaking' || speech.state === 'paused' || speech.state === 'starting';
 
   const selected = selectedId ? REGION_BY_ID[selectedId] ?? null : null;
@@ -107,7 +108,7 @@ export default function App() {
       detectorRef.current.reset();
       // Read-aloud mode (turned on by the participant): each newly opened
       // detail is read automatically, exactly as displayed.
-      if (changed && settingsRef.current.readAloud) speechSpeakRef.current(narrationText(REGION_BY_ID[regionId]), 'auto');
+      if (changed && settingsRef.current.readAloud) speechPlayRef.current(REGION_BY_ID[regionId], settingsRef.current.lang, 'auto');
     },
     [],
   );
@@ -171,6 +172,16 @@ export default function App() {
         }
       }
 
+      // Soft highlight of the detail being looked at; grows as dwell builds.
+      {
+        const pr = detector.progress(t);
+        if (!blocked && pr.candidateId && onPainting) {
+          highlightRef.current?.set(pr.candidateId, 0.25 + 0.75 * Math.min(1, pr.heldMs / s.dwellMs));
+        } else {
+          highlightRef.current?.set(null, 0);
+        }
+      }
+
       if (s.showRegionOutlines && t - lastDebugAt.current > 100) {
         lastDebugAt.current = t;
         const pr = detector.progress(t);
@@ -180,6 +191,7 @@ export default function App() {
     return () => {
       unsub();
       detector.reset();
+      highlightRef.current?.set(null, 0);
     };
   }, [screen, mode, tracking.hasModel, tracking.subscribeGaze, select]);
 
@@ -305,7 +317,7 @@ export default function App() {
   const endSession = (reflection: string) => {
     const has = reflection.trim().length > 0;
     sessionLogger.setReflection(has ? reflection : null);
-    sessionLogger.log('reflection', { completed: has, question: REFLECTION_QUESTION });
+    sessionLogger.log('reflection', { completed: has, question: UI[settings.lang].reflection, lang: settings.lang });
     sessionLogger.end('finished');
     setScreen('end');
   };
@@ -326,8 +338,16 @@ export default function App() {
     const next = !settings.readAloud;
     updateSettings({ ...settings, readAloud: next });
     sessionLogger.log('audio', { action: next ? 'read_aloud_on' : 'read_aloud_off', regionId: selectedId });
-    if (next && selected) speech.speak(narrationText(selected), 'auto');
+    if (next && selected) speech.play(selected, settings.lang, 'auto');
     if (!next) speech.stop();
+  };
+
+  const changeLang = (lang: Lang) => {
+    if (lang === settings.lang) return;
+    const active = speech.state === 'speaking' || speech.state === 'paused' || speech.state === 'starting';
+    updateSettings({ ...settings, lang });
+    sessionLogger.log('audio', { action: `language_${lang}`, regionId: selectedId });
+    if (selected && (active || settings.readAloud)) speech.play(selected, lang, 'auto');
   };
 
   const toggleLock = () => {
@@ -338,9 +358,30 @@ export default function App() {
     sessionLogger.log('gaze_lock', { locked: next, regionId: selectedId });
   };
 
+  // Keyboard shortcuts on the painting screen: R read aloud, L lock gaze, Space pause/resume.
+  const shortcutRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  shortcutRef.current = (e: KeyboardEvent) => {
+    if (screen !== 'experience' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') toggleReadAloud();
+    else if (k === 'l' && mode === 'gaze') toggleLock();
+    else if (k === ' ' && (speech.state === 'speaking' || speech.state === 'paused')) {
+      e.preventDefault();
+      if (speech.state === 'paused') speech.resume();
+      else speech.pause();
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => shortcutRef.current(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+
   // ---------- Render ----------
   const researcherButton = RESEARCHER && (
-    <button className="btn btn-small btn-quiet" onClick={() => setResearcherOpen(true)}>
+    <button className="text-btn" onClick={() => setResearcherOpen(true)}>
       Researcher
     </button>
   );
@@ -398,7 +439,7 @@ export default function App() {
   }
 
   if (screen === 'summary') {
-    return <ExplorationSummary history={history} onFinish={endSession} />;
+    return <ExplorationSummary history={history} onFinish={endSession} lang={settings.lang} />;
   }
 
   if (screen === 'end') {
@@ -419,86 +460,54 @@ export default function App() {
     );
   }
 
-  // Experience
-  const pill: { tone: 'on' | 'warn' | 'off'; text: string } =
+  // Experience: the painting at full height, one quiet text column beside it.
+  const status: { tone: 'on' | 'warn' | 'off'; text: string } =
     mode === 'manual'
-      ? { tone: 'off', text: 'Manual selection' }
+      ? { tone: 'off', text: UI[settings.lang].statusManual }
       : trackingState === 'tracking-active'
-        ? { tone: 'on', text: locked ? 'Eye tracking on · locked' : 'Eye tracking on' }
+        ? { tone: 'on', text: UI[settings.lang].statusOn }
         : trackingState === 'tracking-temporarily-unavailable'
-          ? { tone: 'warn', text: 'Eye tracking paused: face not visible' }
-          : { tone: 'off', text: 'Eye tracking off' };
+          ? { tone: 'warn', text: UI[settings.lang].statusLost }
+          : { tone: 'off', text: UI[settings.lang].statusOff };
 
   return (
-    <div className="experience">
-      <header className="topbar">
-        <div className="topbar-title">
-          <span className="wordmark">Look Closer</span>
-          <span className="topbar-art">
-            <strong>{ARTWORK.title}</strong> · {ARTWORK.artist}, {ARTWORK.year}
-          </span>
-        </div>
-        <div className="topbar-actions">
-          <span className="tracking-pill" data-tone={pill.tone} role="status" aria-live="polite">
-            <span className="dot" aria-hidden="true" />
-            {pill.text}
-          </span>
-          {mode === 'gaze' ? (
-            <button className="btn btn-small btn-quiet" onClick={() => setScreen('calibration')}>
-              Recalibrate
-            </button>
-          ) : (
-            <button className="btn btn-small btn-quiet" onClick={() => setScreen('camera')}>
-              Turn on eye tracking
-            </button>
-          )}
-          {researcherButton}
-          <button className="btn btn-small" onClick={finish}>
-            Finish
-          </button>
-        </div>
-      </header>
-
-      {resizeNotice && mode === 'gaze' && (
-        <div className="notice" role="status">
-          <span>The window size changed after calibration. Eye tracking may be less accurate.</span>
-          <button className="btn btn-small btn-quiet" onClick={() => setScreen('calibration')}>
-            Recalibrate
-          </button>
-        </div>
-      )}
-
-      <div className="stage-grid">
-        <ArtworkViewer
-          regions={REGIONS}
-          frameRef={frameRef}
-          flash={flash}
-          onSelect={(id) => select(id, 'manual', { method: 'pointer' satisfies ManualMethod })}
-          debug={RESEARCHER ? debug : null}
-          gazeMode={mode === 'gaze'}
-        />
-        <InterpretationPanel
-          gazeMode={mode === 'gaze'}
-          regions={REGIONS}
-          selected={selected}
-          selectedSource={selectedSource}
-          explored={explored}
-          suggestion={suggestion}
-          locked={locked}
-          speech={{ state: speech.state, error: speech.error }}
-          onListen={() => selected && speech.speak(narrationText(selected), 'listen')}
-          onPause={speech.pause}
-          onResume={speech.resume}
-          onReplay={() => selected && speech.speak(narrationText(selected), 'replay')}
-          onStop={() => speech.stop()}
-          onToggleLock={toggleLock}
-          readAloud={settings.readAloud}
-          onToggleReadAloud={toggleReadAloud}
-          onManualSelect={(id, method) => select(id, 'manual', { method })}
-          onRecommendationSelect={(id) => select(id, 'recommendation')}
-        />
-      </div>
-
+    <div className="gallery">
+      <ArtworkViewer
+        regions={REGIONS}
+        frameRef={frameRef}
+        highlightRef={highlightRef}
+        selectedId={selectedId}
+        flash={flash}
+        onSelect={(id) => select(id, 'manual', { method: 'pointer' satisfies ManualMethod })}
+        debug={RESEARCHER ? debug : null}
+      />
+      <Reader
+        gazeMode={mode === 'gaze'}
+        status={status}
+        notice={resizeNotice && mode === 'gaze' ? UI[settings.lang].notice : null}
+        regions={REGIONS}
+        selected={selected}
+        selectedSource={selectedSource}
+        explored={explored}
+        suggestion={suggestion}
+        readAloud={settings.readAloud}
+        locked={locked}
+        speech={{ state: speech.state, error: speech.error }}
+        onToggleReadAloud={toggleReadAloud}
+        onToggleLock={toggleLock}
+        onPause={speech.pause}
+        onResume={speech.resume}
+        onReplay={() => selected && speech.play(selected, settings.lang, 'replay')}
+        lang={settings.lang}
+        onLangChange={changeLang}
+        audioSource={speech.source}
+        onManualSelect={(id, method) => select(id, 'manual', { method })}
+        onRecommendationSelect={(id) => select(id, 'recommendation')}
+        onRecalibrate={() => setScreen('calibration')}
+        onEnableTracking={() => setScreen('camera')}
+        onFinish={finish}
+        extraAction={researcherButton || undefined}
+      />
       {mode === 'gaze' && <div ref={markerRef} className="gaze-marker" style={{ display: 'none' }} aria-hidden="true" />}
       {researcherPanel}
     </div>

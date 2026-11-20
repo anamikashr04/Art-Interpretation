@@ -26,4 +26,4 @@ export const ARTWORK: Artwork = {
  * Source: proposed by the researcher (14 Oct 2026). Check against the
  * LOOK CLOSER deck; if the deck has a different question, flag it before replacing.
  */
-export const REFLECTION_QUESTION = 'What do you think connects Damayanti and the Hamsa?';
+export const REFLECTION_QUESTION = 'What do you think connects Damayanti and the Hamsa?'; // Hindi version in src/i18n.ts

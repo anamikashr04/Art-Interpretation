@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGazeMarker: true,
   /** Off until the participant turns it on. */
   readAloud: false,
+  lang: 'en',
 };
 
 export const GAZE = {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SpeechState } from '../types';
+import type { Lang, SpeechState } from '../types';
 
 /**
  * Narration using the browser's SpeechSynthesis API.
@@ -14,7 +14,8 @@ const START_TIMEOUT_MS = 4000;
 
 function splitSentences(paragraphs: string[]): string[] {
   return paragraphs
-    .flatMap((p) => p.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [p])
+    // Splits on . ! ? and the Hindi full stop (danda) ।
+    .flatMap((p) => p.match(/[^.!?।]+[.!?।]+["')\]]*|[^.!?।]+$/g) ?? [p])
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -27,36 +28,44 @@ function isNatural(v: SpeechSynthesisVoice): boolean {
 }
 
 /**
- * Ranks the English voices this browser offers. Indian English (en-IN)
- * comes first, and natural-sounding neural voices are preferred.
- * Which voices exist depends on the browser and operating system:
- * Microsoft Edge offers "Microsoft Neerja Online (Natural) - English (India)"
- * and "Microsoft Prabhat Online (Natural) - English (India)".
+ * Ranks the voices this browser offers for a language.
+ * English: Indian English (en-IN) first, natural neural voices preferred.
+ * Hindi: hi-IN voices, natural neural voices preferred.
+ * Which voices exist depends on the browser and operating system. Microsoft
+ * Edge offers natural Indian voices: Neerja and Prabhat (English, India),
+ * Swara and Madhur (Hindi). Chrome offers "Google हिन्दी".
  */
-export function rankedEnglishVoices(): SpeechSynthesisVoice[] {
+export function rankedVoices(lang: Lang): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
   const score = (v: SpeechSynthesisVoice) => {
-    const lang = v.lang.toLowerCase().replace('_', '-');
+    const l = v.lang.toLowerCase().replace('_', '-');
     let s = 0;
-    if (lang === 'en-in') s += 100;
-    else if (lang === 'en-gb') s += 40;
-    else if (lang === 'en-us') s += 30;
+    if (lang === 'hi') {
+      if (l === 'hi-in') s += 100;
+    } else if (l === 'en-in') s += 100;
+    else if (l === 'en-gb') s += 40;
+    else if (l === 'en-us') s += 30;
     if (isNatural(v)) s += 60;
     if (/google/i.test(v.name)) s += 15;
-    if (/neerja/i.test(v.name)) s += 3;
+    if (/neerja|swara/i.test(v.name)) s += 3;
     return s;
   };
   return window.speechSynthesis
     .getVoices()
-    .filter((v) => v.lang?.toLowerCase().startsWith('en'))
+    .filter((v) => v.lang?.toLowerCase().startsWith(lang))
     .sort((a, b) => score(b) - score(a));
 }
 
-function pickVoice(): SpeechSynthesisVoice | null {
-  const ranked = rankedEnglishVoices();
+/** Kept for the researcher panel. */
+export const rankedEnglishVoices = () => rankedVoices('en');
+
+export const voiceStorageKey = (lang: Lang) => (lang === 'en' ? VOICE_STORAGE_KEY : `${VOICE_STORAGE_KEY}:${lang}`);
+
+function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
+  const ranked = rankedVoices(lang);
   let chosen: string | null = null;
   try {
-    chosen = localStorage.getItem(VOICE_STORAGE_KEY);
+    chosen = localStorage.getItem(voiceStorageKey(lang));
   } catch {
     /* storage unavailable */
   }
@@ -93,7 +102,7 @@ export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) =
   );
 
   const speak = useCallback(
-    (paragraphs: string[], action: 'listen' | 'replay' | 'auto' = 'listen') => {
+    (paragraphs: string[], action: 'listen' | 'replay' | 'auto' = 'listen', lang: Lang = 'en') => {
       if (!supported) return;
       runId.current++;
       const id = runId.current;
@@ -105,7 +114,7 @@ export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) =
       if (sentences.length === 0) return;
       setState('starting');
       onEventRef.current?.(action);
-      const voice = pickVoice();
+      const voice = pickVoice(lang);
       let started = false;
 
       sentences.forEach((text, i) => {
@@ -114,7 +123,7 @@ export function useSpeechSynthesis(onEvent?: (action: string, detail?: string) =
           u.voice = voice;
           u.lang = voice.lang;
         } else {
-          u.lang = 'en-IN';
+          u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
         }
         // Natural voices sound best at normal speed; older voices a little slower.
         u.rate = voice && isNatural(voice) ? 1 : 0.92;

@@ -23,6 +23,14 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
   const abortRef = useRef<AbortController | null>(null);
 
   const start = async () => {
+    // Calibrate in full screen so the window does not change size afterwards.
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        /* the participant can still continue without full screen */
+      }
+    }
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
@@ -69,10 +77,6 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
     };
   }, []);
 
-  const goFullscreen = () => {
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
-  };
-
   if (phase === 'running') {
     return (
       <div className="calib" role="dialog" aria-modal="true" aria-label="Calibration in progress">
@@ -109,16 +113,11 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
               <button className="btn btn-primary" onClick={start} autoFocus>
                 Start
               </button>
-              {document.fullscreenEnabled && !document.fullscreenElement && (
-                <button className="btn" onClick={goFullscreen}>
-                  Use full screen
-                </button>
-              )}
               <button className="btn" onClick={onManual}>
                 Use manual selection instead
               </button>
             </div>
-            <p className="note">Tip: full screen keeps the window size fixed, which helps accuracy.</p>
+            <p className="note">The painting opens in full screen. Press Esc at any time to leave full screen.</p>
           </>
         )}
 

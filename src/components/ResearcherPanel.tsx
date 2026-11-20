@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { REGIONS, isPlaceholder } from '../data/regions';
 import { download, exportFilename, toCSV, toJSON } from '../services/exportSession';
 import { sessionLogger } from '../services/sessionLogger';
-import { VOICE_STORAGE_KEY, rankedEnglishVoices } from '../hooks/useSpeechSynthesis';
+import { VoiceSettings } from './VoiceSettings';
 import type { AppSettings, CalibrationResult, SessionRecord, TrackingState } from '../types';
 
 interface Props {
@@ -24,43 +24,7 @@ export function ResearcherPanel({ open, onClose, settings, onSettings, trackingS
   const ref = useRef<HTMLDialogElement>(null);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [live, setLive] = useState<{ fps: number; facePct: number; onScreenPct: number } | null>(null);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voiceName, setVoiceName] = useState<string>(() => {
-    try {
-      return localStorage.getItem(VOICE_STORAGE_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
 
-  useEffect(() => {
-    if (!open || !('speechSynthesis' in window)) return;
-    const load = () => setVoices(rankedEnglishVoices());
-    load();
-    window.speechSynthesis.addEventListener?.('voiceschanged', load);
-    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', load);
-  }, [open]);
-
-  const chooseVoice = (name: string) => {
-    setVoiceName(name);
-    try {
-      if (name) localStorage.setItem(VOICE_STORAGE_KEY, name);
-      else localStorage.removeItem(VOICE_STORAGE_KEY);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const testVoice = () => {
-    const v = voices.find((x) => x.name === voiceName) ?? voices[0];
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance('Damayanti tilts her head and rests her cheek against her fingers.');
-    if (v) {
-      u.voice = v;
-      u.lang = v.lang;
-    }
-    window.speechSynthesis.speak(u);
-  };
 
   // Live tracking diagnostics, refreshed every second while the panel is open.
   useEffect(() => {
@@ -175,26 +139,7 @@ export function ResearcherPanel({ open, onClose, settings, onSettings, trackingS
           />
         </div>
 
-        <h3>Narration voice</h3>
-        <div className="row">
-          <label htmlFor="voice">Voice</label>
-          <select id="voice" value={voiceName} onChange={(e) => chooseVoice(e.target.value)} style={{ maxWidth: 420, font: 'inherit', padding: '4px 6px' }}>
-            <option value="">Automatic (best Indian English voice available)</option>
-            {voices.map((v) => (
-              <option key={v.name} value={v.name}>
-                {v.name} ({v.lang})
-              </option>
-            ))}
-          </select>
-          <button className="btn btn-small" onClick={testVoice} disabled={voices.length === 0}>
-            Test
-          </button>
-        </div>
-        <p className="field-hint" style={{ marginTop: 6 }}>
-          {voices.some((v) => v.lang.toLowerCase().replace('_', '-') === 'en-in')
-            ? `${voices.filter((v) => v.lang.toLowerCase().replace('_', '-') === 'en-in').length} Indian English voice(s) available in this browser.`
-            : 'No Indian English voice in this browser. Microsoft Edge offers natural Indian English voices (Neerja, Prabhat).'}
-        </p>
+        <VoiceSettings open={open} />
 
         <h3>Debug (turn off before participant testing)</h3>
         <div className="row">

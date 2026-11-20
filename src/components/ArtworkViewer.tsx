@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ARTWORK } from '../data/artwork';
 import { hitTest, viewportToArtwork } from '../services/regionMapping';
 import type { Region } from '../types';
@@ -9,18 +9,30 @@ export interface DebugInfo {
   heldMs: number;
 }
 
+/** Imperative handle so the gaze loop can update the highlight every frame without re-rendering. */
+export interface HighlightHandle {
+  /** Highlight one region (0 = off, 1 = full) and dim the rest of the painting slightly. */
+  set: (regionId: string | null, strength: number) => void;
+}
+
 interface Props {
   regions: Region[];
   frameRef: RefObject<HTMLDivElement | null>;
+  highlightRef: RefObject<HighlightHandle | null>;
+  selectedId: string | null;
   flash: { regionId: string; key: number } | null;
   onSelect: (regionId: string) => void;
   debug: DebugInfo | null;
-  /** In gaze mode, label the painting as the eye-tracking area. */
-  gazeMode?: boolean;
 }
 
 function polygonPoints(shape: Region['shapes'][number]) {
   return shape.map((p) => `${p.x},${p.y}`).join(' ');
+}
+
+/** SVG path covering the whole painting with holes cut out for the region (even-odd fill). */
+function dimPath(region: Region) {
+  const holes = region.shapes.map((s) => `M${s.map((p) => `${p.x} ${p.y}`).join(' L')} Z`).join(' ');
+  return `M0 0 H1 V1 H0 Z ${holes}`;
 }
 
 function centroid(region: Region) {
@@ -30,17 +42,35 @@ function centroid(region: Region) {
 
 /**
  * Shows the complete painting at its true proportions, as large as the
- * stage allows. The frame element is sized exactly to the painting, so its
- * bounding rectangle is the coordinate system for gaze and pointer mapping.
- * Region boundaries are invisible during normal use.
+ * available height allows. The frame element is sized exactly to the
+ * painting, so its bounding rectangle is the coordinate system for gaze and
+ * pointer mapping. Region boundaries are invisible until a region is being
+ * looked at (or hovered), when it is outlined and the rest is dimmed slightly.
  */
-export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeMode = false }: Props) {
+export function ArtworkViewer({ regions, frameRef, highlightRef, selectedId, flash, onSelect, debug }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const groupRefs = useRef(new Map<string, SVGGElement>());
+  const current = useRef<{ id: string | null; s: number }>({ id: null, s: 0 });
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [hovering, setHovering] = useState(false);
   const [activeFlash, setActiveFlash] = useState<typeof flash>(null);
   const aspect = ARTWORK.naturalWidth / ARTWORK.naturalHeight;
+
+  useImperativeHandle(
+    highlightRef,
+    () => ({
+      set(regionId, strength) {
+        const s = regionId ? Math.max(0, Math.min(1, strength)) : 0;
+        const prev = current.current;
+        if (prev.id === regionId && Math.abs(prev.s - s) < 0.02) return;
+        if (prev.id && prev.id !== regionId) groupRefs.current.get(prev.id)?.style.setProperty('--h', '0');
+        if (regionId) groupRefs.current.get(regionId)?.style.setProperty('--h', s.toFixed(3));
+        current.current = { id: regionId, s };
+      },
+    }),
+    [],
+  );
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -50,11 +80,11 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeM
       const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (availW <= 0 || availH <= 0) return;
-      let w = availW;
-      let h = w / aspect;
-      if (h > availH) {
-        h = availH;
-        w = h * aspect;
+      let h = availH;
+      let w = h * aspect;
+      if (w > availW) {
+        w = availW;
+        h = w / aspect;
       }
       setSize({ w: Math.floor(w), h: Math.floor(h) });
     };
@@ -68,7 +98,7 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeM
   useEffect(() => {
     if (!flash) return;
     setActiveFlash(flash);
-    const id = window.setTimeout(() => setActiveFlash(null), 1600);
+    const id = window.setTimeout(() => setActiveFlash(null), 1400);
     return () => window.clearTimeout(id);
   }, [flash]);
 
@@ -80,15 +110,10 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeM
   };
 
   const flashRegion = activeFlash ? regions.find((r) => r.id === activeFlash.regionId) : null;
+  const selectedRegion = selectedId ? regions.find((r) => r.id === selectedId) : null;
 
   return (
-    <section className="stage" ref={stageRef} aria-label="Painting" data-gaze-mode={gazeMode}>
-      {gazeMode && (
-        <p className="stage-hint">
-          <strong>Eye tracking area</strong>
-          Look anywhere on the painting. Hold your gaze on a detail until the ring fills.
-        </p>
-      )}
+    <section className="stage" ref={stageRef} aria-label="Painting">
       {loadError ? (
         <div className="alert art-error" role="alert">
           The artwork image could not be loaded. Check that public{ARTWORK.imageSrc} exists.
@@ -106,10 +131,14 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeM
             }}
             onPointerMove={(e) => {
               if (e.pointerType !== 'mouse') return;
-              const over = pointToRegion(e.clientX, e.clientY) !== null;
-              if (over !== hovering) setHovering(over);
+              const r = pointToRegion(e.clientX, e.clientY);
+              if ((r !== null) !== hovering) setHovering(r !== null);
+              highlightRef.current?.set(r?.id ?? null, r ? 0.6 : 0);
             }}
-            onPointerLeave={() => setHovering(false)}
+            onPointerLeave={() => {
+              setHovering(false);
+              highlightRef.current?.set(null, 0);
+            }}
           >
             <img
               src={ARTWORK.imageSrc}
@@ -118,12 +147,30 @@ export function ArtworkViewer({ regions, frameRef, flash, onSelect, debug, gazeM
               onError={() => setLoadError(true)}
             />
             <svg className="art-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+              {regions.map((r) => (
+                <g
+                  key={r.id}
+                  className="hl"
+                  data-region={r.id}
+                  ref={(el) => {
+                    if (el) groupRefs.current.set(r.id, el);
+                    else groupRefs.current.delete(r.id);
+                  }}
+                >
+                  <path className="hl-dim" d={dimPath(r)} fillRule="evenodd" />
+                  {r.shapes.map((s, i) => (
+                    <polygon key={i} className="hl-line" points={polygonPoints(s)} />
+                  ))}
+                </g>
+              ))}
+              {selectedRegion &&
+                selectedRegion.shapes.map((s, i) => <polygon key={`sel-${i}`} className="selected-line" points={polygonPoints(s)} />)}
               {flashRegion &&
                 flashRegion.shapes.map((s, i) => <polygon key={`${activeFlash!.key}-${i}`} className="flash" points={polygonPoints(s)} />)}
               {debug?.showOutlines &&
                 regions.map((r) =>
                   r.shapes.map((s, i) => (
-                    <polygon key={`${r.id}-${i}`} className="debug-shape" data-candidate={debug.candidateId === r.id} points={polygonPoints(s)} />
+                    <polygon key={`${r.id}-d${i}`} className="debug-shape" data-candidate={debug.candidateId === r.id} points={polygonPoints(s)} />
                   )),
                 )}
             </svg>
