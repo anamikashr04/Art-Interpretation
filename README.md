@@ -272,3 +272,20 @@ See `LICENSES.md`.
 - Gaze keeps updating the detail as the visitor looks around, including while audio plays. Only Gaze Lock and the 4 s reading hold stop it.
 - **Read aloud** toggle in the panel (off by default, the participant turns it on). When on, every newly opened detail is read automatically, exactly as shown.
 - Narration prefers Indian English (en-IN) voices and natural-sounding neural voices. The best voices are in **Microsoft Edge** ("Microsoft Neerja Online (Natural)" and "Microsoft Prabhat Online (Natural)", English (India)). Researcher mode has a voice picker with a Test button. Voice quality depends on the browser and operating system; the app cannot add voices the browser does not have.
+
+## Redesign on 18 Nov 2026
+
+- Quiet gallery theme: near-black background, off-white text, white as the only highlight colour.
+- The painting fills the full screen height. Calibration starts full screen, so the window size stays the same afterwards.
+- One text column: artwork title, tracking status, the detail (title, What you can see, One possible reading, Context with source), a single "Next" suggestion and a collapsed "All details" list.
+- Two main controls: **Read aloud** (reads each detail as it opens) and **Lock gaze** (keeps the current detail). Pause/Resume and Replay appear only while reading. Shortcuts: R, L, Space.
+- The detail being looked at is outlined and the rest of the painting dims slightly as attention builds; the open detail keeps a faint outline. Mouse hover does the same in manual mode.
+- Recalibrate, Finish (and Researcher in researcher mode) are small text links.
+
+## Your own voice, in English and Hindi (18 Nov 2026)
+
+- **Language switch** (English / हिंदी) at the top of the text column changes the detail text, labels and narration together. Hindi text is a draft translation of the English draft and needs review by a fluent reader. Sources stay in their original form.
+- **Your recordings play first.** Put one clip per detail in `public/audio/en/` and `public/audio/hi/`, named by detail id: `face`, `gesture`, `jewellery`, `sari`, `hamsa`, `architecture`, `garden` (`.mp3`, `.m4a` or `.wav`). Example: `public/audio/hi/hamsa.m4a`.
+- **The exact words** for each clip are in `docs/RECORDING_SCRIPT.md` (and `docs/recording-script.html`). They are generated from the app's own text with `npm run recording-script`, so a recording made from the script matches the screen. If you change the text later, re-run it and re-record that clip.
+- If a recording is missing or fails, the browser voice for that language reads the same text (Edge: Swara or Madhur for Hindi; Chrome: Google हिन्दी).
+- Researcher mode shows how many recordings were found in each language and lets you pick and test the fallback voices.
