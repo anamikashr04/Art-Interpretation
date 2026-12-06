@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ARTWORK } from '../data/artwork';
 import { assetUrl } from '../assetUrl';
 import type { Archetype, VisitStats } from '../services/archetype';
+import { REGIONS } from '../data/regions';
+
+const total = REGIONS.length;
 
 interface Props {
   archetype: Archetype;
@@ -95,7 +98,8 @@ async function drawCard(side: 'front' | 'back', a: Archetype, st: VisitStats, ti
     ctx.fillText('WHAT YOU DISCOVERED', 110, y);
     y += 60;
     ctx.font = font(400, 38);
-    for (const d of st.details) {
+    const top = [...st.details].sort((x, z) => z.seconds - x.seconds).slice(0, 10);
+    for (const d of top) {
       ctx.fillStyle = INK;
       ctx.fillText(titles[d.regionId] ?? d.regionId, 110, y);
       ctx.fillStyle = '#9a948a';
@@ -107,7 +111,7 @@ async function drawCard(side: 'front' | 'back', a: Archetype, st: VisitStats, ti
     y += 20;
     ctx.fillStyle = GOLD;
     ctx.font = font(600, 30);
-    ctx.fillText(`${st.discovered} OF 7 DETAILS · ${Math.round(st.totalSeconds)} S WITH THE PAINTING`, 110, y);
+    ctx.fillText(`${st.discovered} OF ${total} DETAILS · ${Math.round(st.totalSeconds)} S WITH THE PAINTING`, 110, y);
     ctx.fillStyle = '#9a948a';
     ctx.font = font(400, 28);
     ctx.fillText('Try it: anamikashr04.github.io/Art-Interpretation', 110, H - 230);
@@ -170,7 +174,7 @@ export function ArchetypeCard({ archetype, stats, titles }: Props) {
       }
     } else setMsg('Sharing images is not supported in this browser. Save the card instead.');
   };
-  const text = `My ArtSee card: I am a ${archetype.name}. ${archetype.because} I discovered ${stats.discovered} of 7 details in ${ARTWORK.title}. Try it: ${SITE}`;
+  const text = `My ArtSee card: I am a ${archetype.name}. ${archetype.because} I discovered ${stats.discovered} of ${REGIONS.length} details in ${ARTWORK.title}. Try it: ${SITE}`;
   const digits = phone.replace(/\D/g, '');
   const sendWhatsApp = () => {
     if (digits.length < 10) {

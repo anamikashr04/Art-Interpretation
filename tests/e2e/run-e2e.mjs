@@ -165,15 +165,15 @@ const browser = await chromium.launch({
 
   // explore everything -> completion state
   await openDetails(page);
-  for (const name of ["Damayanti's face", 'Her hand and gesture', 'Jewellery', 'The sari', 'The Hamsa', 'Column and pedestal', 'Garden and pond']) {
-    await page.locator('.all-details li button', { hasText: name }).click();
-  }
+  const allBtns = page.locator('.all-details li button');
+  const nAll = await allBtns.count();
+  for (let i = 0; i < nAll; i++) await allBtns.nth(i).click();
   check('completion state when all explored', (await page.locator('.next-done').count()) === 1);
   await page.screenshot({ path: `${SHOTS}/05-manual-complete.png` });
 
   await page.getByRole('button', { name: 'Finish' }).click();
   const items = await page.locator('.journey li').count();
-  check('summary lists only explored regions (7 unique)', items === 7, String(items));
+  check(`summary lists only explored regions (${nAll} unique)`, items === nAll && nAll >= 20, String(items));
   await page.screenshot({ path: `${SHOTS}/06-summary.png` });
   await page.getByRole('button', { name: 'Finish' }).click();
   await page.waitForSelector('text=Thank you for taking part.');

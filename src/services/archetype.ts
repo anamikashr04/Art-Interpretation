@@ -38,16 +38,16 @@ export function visitStats(history: ExplorationEntry[], endedAtMs: number): Visi
   };
 }
 
-const SMALL = ['face', 'gesture', 'jewellery'];
+const SMALL = ['face', 'gesture', 'jewellery', 'hair-flower', 'hamsa-head', 'feet', 'resting-hands', 'sleeve-border', 'signature'];
 
 export function pickArchetype(st: VisitStats, total: number): Archetype {
   const ids = new Set(st.details.map((d) => d.regionId));
   const small = SMALL.filter((s) => ids.has(s)).length;
   const avg = st.discovered ? st.totalSeconds / st.discovered : 0;
-  if (st.discovered >= total - 1)
+  if (st.discovered >= Math.ceil(total * 0.6))
     return { id: 'treasure', name: 'Treasure Hunter', tagline: 'You go looking for hidden gems and unexpected finds.', because: `You found ${st.discovered} of ${total} details in the painting.` };
-  if (small >= 2)
-    return { id: 'detail', name: 'Detail Detective', tagline: 'You examine art closely and notice what others miss.', because: `You found ${small} of the smallest details: the face, the hand and the jewellery.` };
+  if (small >= 3)
+    return { id: 'detail', name: 'Detail Detective', tagline: 'You examine art closely and notice what others miss.', because: `You found ${small} of the smallest details in the painting.` };
   if (ids.has('hamsa') && ids.has('face'))
     return { id: 'story', name: 'Story Chaser', tagline: 'You look for the stories and meanings behind a work.', because: 'You followed both Damayanti and the Hamsa, the two figures at the heart of the story.' };
   if (avg >= 20)

@@ -37,14 +37,18 @@ test('point in polygon', () => {
   assert.equal(pointInPolygon({ x: 1.5, y: 0.5 }, sq), false);
 });
 
-test('regions: face, Hamsa and sari hit where traced on the supplied image', () => {
+test('regions: details hit where traced on the supplied image', () => {
   const at = (px: number, py: number) => hitTest(REGIONS, { x: px / 690, y: py / 1200 })?.id ?? null;
   assert.equal(at(310, 270), 'face');
   assert.equal(at(580, 390), 'hamsa');
   assert.equal(at(220, 700), 'sari');
   assert.equal(at(280, 330), 'jewellery'); // necklace overlaps the sari; higher priority wins
-  assert.equal(at(560, 750), 'architecture');
-  assert.equal(at(550, 1120), 'garden');
+  assert.equal(at(480, 760), 'pedestal');
+  assert.equal(at(620, 710), 'hanging-leaf');
+  assert.equal(at(550, 1120), 'pond');
+  assert.equal(at(520, 300), 'hamsa-head');
+  assert.equal(at(60, 1180), 'signature');
+  assert.equal(at(550, 120), 'garden');
 });
 
 test('all region ids are unique and the default order covers every region', () => {
