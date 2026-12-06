@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PositionGuide } from './PositionGuide';
+import type { FacePosition } from '../types';
 import type { CameraStatus } from '../types';
 import type { EngineStatus } from '../hooks/useGazeTracking';
 
@@ -13,6 +15,7 @@ interface Props {
   onEnable: () => void;
   onContinueWithout: () => void;
   onStartCalibration: () => void;
+  getPosition: () => FacePosition | null | undefined;
 }
 
 /**
@@ -22,6 +25,7 @@ interface Props {
  */
 export function CameraPermission(p: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [positioned, setPositioned] = useState(false);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -111,19 +115,22 @@ export function CameraPermission(p: Props) {
 
             {p.engineStatus === 'ready' && (
               <div className="preview">
-                <video ref={videoRef} muted playsInline aria-label="Camera preview for positioning" />
-                <ul className="checklist">
-                  <li>Sit about an arm's length from the screen.</li>
-                  <li>Keep your face evenly lit, without a bright window behind you.</li>
-                  <li>Try to keep your head still once calibration starts.</li>
-                  <li>{p.facePresent ? 'Face detected.' : 'Face not detected yet.'}</li>
-                </ul>
+                <div className={`preview-frame${positioned ? ' ok' : ''}`}>
+                  <video ref={videoRef} muted playsInline aria-label="Camera preview for positioning" />
+                  <svg className="face-oval" viewBox="0 0 400 300" aria-hidden="true">
+                    <ellipse cx="200" cy="150" rx="68" ry="92" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="guide-intro">Place your face inside the oval. The guide checks your position before calibration, which makes eye tracking more accurate.</p>
+                  <PositionGuide videoRef={videoRef} getPosition={p.getPosition} onReadyChange={setPositioned} />
+                </div>
               </div>
             )}
 
             {p.engineStatus === 'ready' && (
               <div className="actions">
-                <button className="btn btn-primary" onClick={p.onStartCalibration} disabled={!p.faceReady}>
+                <button className={positioned ? 'btn btn-primary' : 'btn'} onClick={p.onStartCalibration} disabled={!p.faceReady}>
                   Start calibration
                 </button>
                 <button className="btn" onClick={p.onContinueWithout}>

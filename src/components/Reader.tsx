@@ -154,7 +154,7 @@ export function Reader(p: Props) {
 
         {p.suggestion ? (
           <button className="next-link" onClick={() => p.onRecommendationSelect(p.suggestion!.id)}>
-            <span className="next-label">{p.explored.size > 0 ? t.next : t.startWith}</span>
+            <span className="next-label">{p.explored.size > 0 && p.selected ? t.because.replace('{x}', title(p.selected)) : p.explored.size > 0 ? t.next : t.startWith}</span>
             <span>{title(p.suggestion)}</span>
             <span aria-hidden="true">→</span>
           </button>

@@ -93,6 +93,19 @@ export interface FaceFrame {
   t: number;
   /** Feature vector for gaze regression, or null when no usable face was found. */
   features: number[] | null;
+  /** Where the face sits in the camera image, for the positioning guide. */
+  position?: FacePosition | null;
+}
+
+/** Face position in normalised camera coordinates (not mirrored) and head angles in degrees. */
+export interface FacePosition {
+  cx: number;
+  cy: number;
+  /** Face width as a fraction of the camera image width. */
+  size: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
 }
 
 /** A screen-space gaze estimate in CSS pixels relative to the viewport. */

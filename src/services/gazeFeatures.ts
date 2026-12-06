@@ -104,3 +104,18 @@ export function extractFeatures(input: FeatureInput): number[] | null {
   if (f.length !== FEATURE_COUNT || f.some((v) => !Number.isFinite(v))) return null;
   return f;
 }
+
+/** Face box and head angles for the positioning guide. */
+export function facePosition(landmarks: LandmarkLike[] | undefined, matrix: ArrayLike<number> | null | undefined) {
+  if (!landmarks || landmarks.length < 10) return null;
+  let minX = 1, maxX = 0, minY = 1, maxY = 0;
+  for (const p of landmarks) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const [yaw, pitch, roll] = headPose(matrix ?? null);
+  const deg = (r: number) => (r * 180) / Math.PI;
+  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, size: maxX - minX, yaw: deg(yaw), pitch: deg(pitch), roll: deg(roll) };
+}

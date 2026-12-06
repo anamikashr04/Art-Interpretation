@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import type { FaceFrame } from '../types';
-import { extractFeatures } from './gazeFeatures';
+import { extractFeatures, facePosition } from './gazeFeatures';
 import { assetUrl } from '../assetUrl';
 
 /**
@@ -142,8 +142,10 @@ export class GazeEngine {
     const ts = Math.max(performance.now(), this.lastTs + 1);
     this.lastTs = ts;
     let features: number[] | null = null;
+    let position: FaceFrame['position'] = null;
     try {
       const res = lm.detectForVideo(video, ts);
+      position = facePosition(res.faceLandmarks?.[0], res.facialTransformationMatrixes?.[0]?.data);
       features = extractFeatures({
         landmarks: res.faceLandmarks?.[0],
         blendshapes: res.faceBlendshapes?.[0]?.categories,
@@ -153,7 +155,7 @@ export class GazeEngine {
     } catch {
       features = null;
     }
-    const frame: FaceFrame = { t: ts, features };
+    const frame: FaceFrame = { t: ts, features, position };
     this.listeners.forEach((l) => l(frame));
   }
 

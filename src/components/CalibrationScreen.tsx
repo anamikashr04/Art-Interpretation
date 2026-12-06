@@ -12,8 +12,14 @@ interface Props {
 
 type Phase = 'intro' | 'running' | 'result' | 'failed';
 
-/** Heuristic only, for wording. Not a validated accuracy threshold. */
-const SUGGEST_RETRY_PCT = 12;
+/**
+ * Accuracy bands, as a share of the screen diagonal. They follow from the size of the
+ * traced details on a laptop screen: the smallest (face, jewellery) are roughly 5% of the
+ * diagonal across, the largest (sari, column, garden) roughly 10-15%. Working guidance only.
+ */
+const GOOD_PCT = 5;
+const FAIR_PCT = 10;
+const SUGGEST_RETRY_PCT = FAIR_PCT;
 
 export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, onManual }: Props) {
   const [phase, setPhase] = useState<Phase>('intro');
@@ -128,10 +134,17 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
               In the accuracy check, the estimate was on average about {result.meanErrorPx} px from each dot ({result.meanErrorPct}% of the screen
               diagonal).
             </p>
+            <p className={`quality quality-${result.meanErrorPct <= GOOD_PCT ? 'good' : result.meanErrorPct <= FAIR_PCT ? 'fair' : 'poor'}`}>
+              {result.meanErrorPct <= GOOD_PCT
+                ? 'Good: small details such as the face and jewellery should respond to your gaze.'
+                : result.meanErrorPct <= FAIR_PCT
+                  ? 'Fair: larger details such as the sari, column and garden should respond; small details may need a click.'
+                  : 'Too far for reliable gaze selection. Aim for under 10% (under 5% for small details).'}
+            </p>
             <p>
               {result.faceFramePct < 60 && `Your face was only detected in ${result.faceFramePct}% of camera frames. Better light on your face usually helps. `}
               {result.meanErrorPct > SUGGEST_RETRY_PCT
-                ? 'That is quite far. You can try again, or continue and use manual selection when needed.'
+                ? 'To improve it: sit facing the screen with light in front of you, keep your face inside the oval, follow each dot with your eyes, and keep your head still. Then calibrate again, or continue and select details by hand.'
                 : 'Webcam eye tracking is approximate. You can always select details by hand as well.'}
             </p>
             <div className="actions">

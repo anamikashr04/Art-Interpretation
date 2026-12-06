@@ -958,3 +958,170 @@ dialog.research::backdrop {
   width: min(380px, 80vw);
   height: auto;
 }
+
+/* ---------- Positioning guide ---------- */
+.preview-frame {
+  position: relative;
+  width: 320px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  outline: 2px solid transparent;
+  transition: outline-color 0.3s ease;
+}
+.preview-frame.ok {
+  outline-color: #d9b06a;
+}
+.preview-frame video {
+  width: 100%;
+  height: 100%;
+}
+.face-oval {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.face-oval ellipse {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+}
+.preview-frame.ok .face-oval ellipse {
+  stroke: #d9b06a;
+  stroke-dasharray: none;
+}
+.guide-intro {
+  margin: 0 0 10px;
+  max-width: 360px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.guide-status {
+  font-weight: 600;
+  margin-bottom: 8px;
+  max-width: 360px;
+}
+.guide-status.ok {
+  color: #d9b06a;
+}
+.guide-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+}
+.guide-checks li {
+  padding: 2px 0;
+  color: var(--ink-2);
+}
+.guide-checks li.ok span {
+  color: #d9b06a;
+}
+.quality {
+  font-weight: 600;
+}
+.quality-good {
+  color: #9fd39f;
+}
+.quality-fair {
+  color: #d9b06a;
+}
+.quality-poor {
+  color: #e9a08f;
+}
+
+/* ---------- Summary analytics and archetype card ---------- */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+.stats-row div {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.stats-row strong {
+  display: block;
+  font-size: 28px;
+  color: #d9b06a;
+}
+.stats-row span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.time-bars {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.time-bars li {
+  display: grid;
+  grid-template-columns: 180px 1fr 70px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 16px;
+}
+.time-bars .bar {
+  height: 8px;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.time-bars .bar span {
+  display: block;
+  height: 100%;
+  background: #d9b06a;
+}
+.archetype {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.card-flip {
+  display: block;
+  width: min(320px, 80vw);
+  aspect-ratio: 4 / 5;
+  margin: 12px 0 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.5s ease;
+}
+.card-flip img {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+}
+.card-flip.flipped {
+  transform: rotateY(360deg);
+}
+.wa-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.wa-row input {
+  flex: 1 1 200px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+@media (max-width: 520px) {
+  .time-bars li {
+    grid-template-columns: 1fr 70px;
+  }
+  .time-bars .bar {
+    display: none;
+  }
+}

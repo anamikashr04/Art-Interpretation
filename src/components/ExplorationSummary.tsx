@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ArchetypeCard } from './ArchetypeCard';
+import { pickArchetype, visitStats } from '../services/archetype';
+import { REGIONS } from '../data/regions';
 import { ARTWORK } from '../data/artwork';
 import { UI, localizeRegion } from '../i18n';
 import { REGION_BY_ID } from '../data/regions';
@@ -6,6 +9,8 @@ import type { ExplorationEntry, Lang } from '../types';
 
 interface Props {
   history: ExplorationEntry[];
+  /** ms since session start when the summary opened. */
+  endedAt: number;
   onFinish: (reflection: string) => void;
   lang?: Lang;
 }
@@ -14,7 +19,7 @@ interface Props {
  * Shows only the details the participant actually opened, in the order
  * they first opened them. No scores, rankings or profiles.
  */
-export function ExplorationSummary({ history, onFinish, lang = 'en' }: Props) {
+export function ExplorationSummary({ history, endedAt, onFinish, lang = 'en' }: Props) {
   const t = UI[lang];
   const [text, setText] = useState('');
   const firstVisits: ExplorationEntry[] = [];
@@ -25,6 +30,12 @@ export function ExplorationSummary({ history, onFinish, lang = 'en' }: Props) {
       firstVisits.push(h);
     }
   }
+
+  const stats = useMemo(() => visitStats(history, endedAt), [history, endedAt]);
+  const archetype = useMemo(() => pickArchetype(stats, REGIONS.length), [stats]);
+  const titles = useMemo(() => Object.fromEntries(REGIONS.map((r) => [r.id, localizeRegion(r, lang).title])), [lang]);
+  const maxS = Math.max(1, ...stats.details.map((d) => d.seconds));
+  const fmt = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
 
   return (
     <main className="screen-center" lang={lang}>
@@ -44,6 +55,37 @@ export function ExplorationSummary({ history, onFinish, lang = 'en' }: Props) {
                 </li>
               ))}
             </ol>
+            <div className="stats-row" aria-label="Your visit in numbers">
+              <div>
+                <strong>
+                  {stats.discovered}/{REGIONS.length}
+                </strong>
+                <span>details discovered</span>
+              </div>
+              <div>
+                <strong>{fmt(stats.totalSeconds)}</strong>
+                <span>with the painting</span>
+              </div>
+              <div>
+                <strong>{stats.byGaze}</strong>
+                <span>opened by your gaze</span>
+              </div>
+            </div>
+            <p className="field-label">Where your attention went</p>
+            <ul className="time-bars">
+              {[...stats.details]
+                .sort((a, b) => b.seconds - a.seconds)
+                .map((d) => (
+                  <li key={d.regionId}>
+                    <span>{titles[d.regionId] ?? d.regionId}</span>
+                    <span className="bar" aria-hidden="true">
+                      <span style={{ width: `${(d.seconds / maxS) * 100}%` }} />
+                    </span>
+                    <span className="how">{fmt(d.seconds)}</span>
+                  </li>
+                ))}
+            </ul>
+            <ArchetypeCard archetype={archetype} stats={stats} titles={titles} />
           </>
         ) : (
           <p className="lead" style={{ marginTop: 12 }}>

@@ -43,6 +43,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<InteractionSource | null>(null);
   const [history, setHistory] = useState<ExplorationEntry[]>([]);
+  const [summaryAt, setSummaryAt] = useState(0);
   const [locked, setLocked] = useState(false);
   const [flash, setFlash] = useState<{ regionId: string; key: number } | null>(null);
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
@@ -313,6 +314,7 @@ export default function App() {
     speech.stop(true);
     stopTracking();
     sessionLogger.log('tracking_init', { status: 'stopped' });
+    setSummaryAt(sessionLogger.elapsed());
     setScreen('summary');
   };
 
@@ -426,6 +428,7 @@ export default function App() {
         onEnable={enableCamera}
         onContinueWithout={goManual}
         onStartCalibration={() => setScreen('calibration')}
+        getPosition={tracking.getPosition}
       />
     );
   }
@@ -443,7 +446,7 @@ export default function App() {
   }
 
   if (screen === 'summary') {
-    return <ExplorationSummary history={history} onFinish={endSession} lang={settings.lang} />;
+    return <ExplorationSummary history={history} endedAt={summaryAt} onFinish={endSession} lang={settings.lang} />;
   }
 
   if (screen === 'end') {

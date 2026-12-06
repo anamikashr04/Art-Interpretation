@@ -33,6 +33,9 @@ export function useGazeTracking() {
   const [calibration, setCalibration] = useState<CalibrationResult | null>(null);
   const [delegate, setDelegate] = useState<'GPU' | 'CPU' | null>(null);
   const facePresentRef = useRef(false);
+  const positionRef = useRef<FaceFrame['position']>(null);
+  /** Latest face position, read by the positioning guide. */
+  const getPosition = useCallback(() => positionRef.current, []);
   const stats = useRef({ frames: 0, face: 0, valid: 0, since: performance.now() });
 
   /** Live tracking diagnostics since the last call (for researcher mode). */
@@ -50,6 +53,7 @@ export function useGazeTracking() {
 
   const onFrame = useCallback((frame: FaceFrame) => {
     const has = frame.features !== null;
+    positionRef.current = frame.position ?? null;
     stats.current.frames++;
     if (has) stats.current.face++;
     if (has) {
@@ -203,6 +207,7 @@ export function useGazeTracking() {
     calibrate,
     subscribeGaze,
     takeStats,
+    getPosition,
     pause,
     resume,
     shutdown,
