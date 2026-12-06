@@ -125,7 +125,22 @@ export interface CalibrationResult {
   /** Share of camera frames in which a usable face was found during calibration (0-100). */
   faceFramePct: number;
   viewport: { width: number; height: number };
+  /** Mean validation error on targets inside the painting only, in CSS px (null if the painting area was not used). */
+  paintingErrorPx: number | null;
+  /** Where the calibration targets were placed. */
+  targetLayout: 'painting' | 'screen';
 }
+
+/** Average head position during calibration; used to notice when the visitor moves away from it. */
+export interface HeadBaseline {
+  cx: number;
+  cy: number;
+  size: number;
+  yaw: number;
+  pitch: number;
+}
+
+export type HeadDrift = null | 'closer' | 'further' | 'turned' | 'moved';
 
 export type SpeechState = 'unsupported' | 'idle' | 'starting' | 'speaking' | 'paused' | 'error';
 

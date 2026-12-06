@@ -26,6 +26,8 @@ interface Props {
   onManualSelect: (id: string, method: ManualMethod) => void;
   onRecommendationSelect: (id: string) => void;
   onRecalibrate: () => void;
+  /** Quick one-dot correction; only offered in gaze mode after calibration. */
+  onRecentre?: () => void;
   onEnableTracking: () => void;
   onFinish: () => void;
   extraAction?: React.ReactNode;
@@ -94,6 +96,14 @@ export function Reader(p: Props) {
         {p.notice && (
           <p className="reader-notice" role="status">
             {p.notice}{' '}
+            {p.onRecentre && (
+              <>
+                <button className="text-btn" onClick={p.onRecentre}>
+                  {t.recentre}
+                </button>{' '}
+                ·{' '}
+              </>
+            )}
             <button className="text-btn" onClick={p.onRecalibrate}>
               {t.recalibrate}
             </button>
@@ -230,9 +240,16 @@ export function Reader(p: Props) {
 
         <nav className="quiet-actions" aria-label="Session">
           {p.gazeMode ? (
-            <button className="text-btn" onClick={p.onRecalibrate}>
-              {t.recalibrate}
-            </button>
+            <>
+              {p.onRecentre && (
+                <button className="text-btn" onClick={p.onRecentre}>
+                  {t.recentre}
+                </button>
+              )}
+              <button className="text-btn" onClick={p.onRecalibrate}>
+                {t.recalibrate}
+              </button>
+            </>
           ) : (
             <button className="text-btn" onClick={p.onEnableTracking}>
               {t.useTracking}

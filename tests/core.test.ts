@@ -5,7 +5,8 @@ import { findCandidate, hitTest, pointInPolygon, viewportToArtwork } from '../sr
 import { fitRidge, predict } from '../src/services/regression.ts';
 import { recommend } from '../src/services/recommendationEngine.ts';
 import { extractFeatures, FEATURE_COUNT } from '../src/services/gazeFeatures.ts';
-import { runCalibration, type FrameSource } from '../src/services/calibration.ts';
+import { calibrationTargets, runCalibration, type FrameSource } from '../src/services/calibration.ts';
+import { paintingRect } from '../src/services/layout.ts';
 import { toCSV, toJSON } from '../src/services/exportSession.ts';
 import { DEFAULT_ORDER, REGIONS } from '../src/data/regions.ts';
 import type { FaceFrame, SessionRecord } from '../src/types/index.ts';
@@ -246,4 +247,20 @@ test('every region has Hindi text, and Hindi narration matches the Hindi panel',
     assert.equal(spoken[0], `${hi.title}।`);
     assert.ok(blocks.every((b) => /[\u0900-\u097F]/.test(b.text) || b.kind === 'source'), `${r.id} has untranslated text`);
   }
+});
+
+test('calibration targets follow the painting on wide screens (e.g. 1920 x 1080 laptop)', () => {
+  const vp = { width: 1920, height: 1080 };
+  const r = paintingRect(vp.width, vp.height)!;
+  // Painting fills the height, left of the 440 px reader panel.
+  assert.equal(r.h, 1080);
+  assert.ok(r.x + r.w <= 1920 - 440);
+  const t = calibrationTargets(vp, r);
+  const inside = (p: { x: number; y: number }) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  assert.equal(t.calibrate.filter(inside).length, 12);
+  assert.equal(t.calibrate.filter((p) => p.x > 1920 - 440).length, 3);
+  t.validate.forEach((p, i) => assert.equal(inside(p), t.inPainting[i]));
+  // Narrow screens stack the layout: fall back to the full-screen grid.
+  assert.equal(paintingRect(800, 1000), null);
+  assert.equal(calibrationTargets({ width: 800, height: 1000 }, null).calibrate.length, 9);
 });

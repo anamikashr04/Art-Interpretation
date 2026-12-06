@@ -1125,3 +1125,32 @@ dialog.research::backdrop {
     display: none;
   }
 }
+
+/* ---------- One-dot re-centre ---------- */
+.recentre {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.55);
+}
+.recentre .calib-dot {
+  position: absolute;
+}
+.recentre-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 48px;
+  text-align: center;
+  color: #fff;
+  font-size: 18px;
+}
+.camera-below {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: var(--muted, inherit);
+  cursor: pointer;
+}

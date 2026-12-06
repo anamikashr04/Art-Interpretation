@@ -38,8 +38,27 @@ export const GAZE = {
   smoothing: { minCutoff: 0.6, beta: 0.003, dCutoff: 1.0 },
 };
 
+/**
+ * Head movement after calibration. The gaze model is fitted with the head in
+ * one place; leaning or turning towards the reader panel shifts the estimate.
+ * If the head stays this far from its calibration position, the visitor is
+ * asked to move back or re-centre. Practical starting points, not validated.
+ */
+export const HEAD_DRIFT = {
+  shift: 0.07, // face centre moved, as a fraction of the camera image
+  sizeRatio: 0.18, // face width changed by more than 18% (closer / further)
+  angle: 8, // degrees of yaw or pitch away from calibration
+  holdMs: 1500, // must last this long before the notice shows
+};
+
+/** One-dot re-centre: corrects a constant offset without a full calibration. */
+export const RECENTRE = { settleMs: 800, sampleMs: 1400, minSamples: 8 };
+
 export const CALIBRATION = {
-  /** Calibration targets as fractions of the viewport. 3 x 3 grid. */
+  /**
+   * Full-screen fallback targets (narrow screens), as fractions of the viewport.
+   * On wide screens the targets follow the painting instead: see calibrationTargets().
+   */
   points: [0.1, 0.5, 0.9].flatMap((y) => [0.1, 0.5, 0.9].map((x) => ({ x, y }))),
   /** Validation targets, not used for fitting. */
   validationPoints: [
@@ -49,9 +68,9 @@ export const CALIBRATION = {
     { x: 0.7, y: 0.7 },
   ],
   /** Time for the eyes to settle on a new target before sampling. */
-  settleMs: 900,
+  settleMs: 800,
   /** Sampling window per target. */
-  sampleMs: 1100,
+  sampleMs: 1000,
   /** Minimum usable face frames per target. */
   minSamplesPerPoint: 8,
   /** A target is retried this many times if too few samples were collected. */

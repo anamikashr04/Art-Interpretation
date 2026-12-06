@@ -5,6 +5,8 @@ interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
   getPosition: () => FacePosition | null | undefined;
   onReadyChange?: (ready: boolean) => void;
+  /** Camera under the screen (e.g. many gaming laptops): the face is seen from below, so more head pitch is normal. */
+  cameraBelow?: boolean;
 }
 
 interface Check {
@@ -26,6 +28,7 @@ export const POSITION = {
   maxSize: 0.45, // larger = too close
   maxYaw: 12, // degrees
   maxPitch: 15,
+  maxPitchCameraBelow: 30, // seen from below, a level head reads as tilted
   maxRoll: 8,
   minLuma: 60, // mean face brightness, 0–255
   maxLuma: 215,
@@ -33,7 +36,7 @@ export const POSITION = {
   steadyTol: 0.02, // max movement of the face centre over the last second
 };
 
-export function PositionGuide({ videoRef, getPosition, onReadyChange }: Props) {
+export function PositionGuide({ videoRef, getPosition, onReadyChange, cameraBelow = false }: Props) {
   const [checks, setChecks] = useState<Check[] | null>(null);
   const history = useRef<{ t: number; x: number; y: number }[]>([]);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -85,7 +88,7 @@ export function PositionGuide({ videoRef, getPosition, onReadyChange }: Props) {
       const centred = Math.abs(offX) <= POSITION.centreTol && Math.abs(offY) <= POSITION.centreTol;
       const centreHint = Math.abs(offX) > Math.abs(offY) ? (offX > 0 ? 'Move a little to your left.' : 'Move a little to your right.') : offY > 0 ? 'Move your head a little higher in the frame.' : 'Move your head a little lower in the frame.';
       const distOk = p.size >= POSITION.minSize && p.size <= POSITION.maxSize;
-      const facing = Math.abs(p.yaw) <= POSITION.maxYaw && Math.abs(p.pitch) <= POSITION.maxPitch;
+      const facing = Math.abs(p.yaw) <= POSITION.maxYaw && Math.abs(p.pitch) <= (cameraBelow ? POSITION.maxPitchCameraBelow : POSITION.maxPitch);
       const upright = Math.abs(p.roll) <= POSITION.maxRoll;
       const lightKnown = faceLuma >= 0;
       const tooDark = lightKnown && faceLuma < POSITION.minLuma;
@@ -97,7 +100,7 @@ export function PositionGuide({ videoRef, getPosition, onReadyChange }: Props) {
       const list: Check[] = [
         { id: 'centre', ok: centred, label: 'Face inside the frame', hint: centreHint },
         { id: 'distance', ok: distOk, label: "About an arm's length away", hint: p.size < POSITION.minSize ? 'Move a little closer to the screen.' : 'Move back a little from the screen.' },
-        { id: 'facing', ok: facing, label: 'Facing the screen', hint: 'Turn your head to face the screen directly.' },
+        { id: 'facing', ok: facing, label: 'Facing the screen', hint: cameraBelow ? 'Face the middle of the screen, not the camera.' : 'Turn your head to face the screen directly.' },
         { id: 'upright', ok: upright, label: 'Head upright', hint: 'Straighten your head; try not to tilt it to one side.' },
         { id: 'light', ok: lightOk, label: 'Lighting on your face', hint: tooDark ? 'Your face is too dark. Add light in front of you.' : tooBright ? 'Your face is too bright. Reduce the light shining on it.' : 'There is bright light behind you. Turn away from windows or lamps.' },
         { id: 'steady', ok: steady, label: 'Holding still', hint: 'Hold your head still for a moment.' },
@@ -110,7 +113,7 @@ export function PositionGuide({ videoRef, getPosition, onReadyChange }: Props) {
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [videoRef, getPosition, onReadyChange]);
+  }, [videoRef, getPosition, onReadyChange, cameraBelow]);
 
   const allOk = !!checks && checks.every((c) => c.ok);
   const firstIssue = checks?.find((c) => !c.ok);

@@ -113,8 +113,8 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
         {phase === 'intro' && (
           <>
             <h2>Calibrate eye tracking</h2>
-            <p className="lead">Dots will appear one at a time. Look at the centre of each dot until it moves. You do not need to click.</p>
-            <p>It takes about 25 seconds. Keep your head as still as you comfortably can.</p>
+            <p className="lead">Dots will appear one at a time, mostly where the painting will be, and a few on the right where the text appears. Look at the centre of each dot until it moves. You do not need to click.</p>
+            <p>It takes about 40 seconds. Keep your head as still as you comfortably can, and stay in this position afterwards: move your eyes, not your head, when you look at the text on the right.</p>
             <div className="actions">
               <button className="btn btn-primary" onClick={start} autoFocus>
                 Start
@@ -131,8 +131,8 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
           <>
             <h2>Calibration finished</h2>
             <p className="lead">
-              In the accuracy check, the estimate was on average about {result.meanErrorPx} px from each dot ({result.meanErrorPct}% of the screen
-              diagonal).
+              In the accuracy check{result.targetLayout === 'painting' ? ' on the painting' : ''}, the estimate was on average about {result.meanErrorPx} px from each
+              dot ({result.meanErrorPct}% of the screen diagonal).
             </p>
             <p className={`quality quality-${result.meanErrorPct <= GOOD_PCT ? 'good' : result.meanErrorPct <= FAIR_PCT ? 'fair' : 'poor'}`}>
               {result.meanErrorPct <= GOOD_PCT

@@ -23,7 +23,17 @@ interface Props {
  * tracking status separately: a working camera does not mean the gaze
  * engine is producing usable estimates.
  */
+const CAMERA_BELOW_KEY = 'artsee:camera-below';
+function readCameraBelow(): boolean {
+  try {
+    return localStorage.getItem(CAMERA_BELOW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function CameraPermission(p: Props) {
+  const [cameraBelow, setCameraBelow] = useState(readCameraBelow);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [positioned, setPositioned] = useState(false);
 
@@ -123,7 +133,22 @@ export function CameraPermission(p: Props) {
                 </div>
                 <div>
                   <p className="guide-intro">Place your face inside the oval. The guide checks your position before calibration, which makes eye tracking more accurate.</p>
-                  <PositionGuide videoRef={videoRef} getPosition={p.getPosition} onReadyChange={setPositioned} />
+                  <label className="camera-below">
+                    <input
+                      type="checkbox"
+                      checked={cameraBelow}
+                      onChange={(e) => {
+                        setCameraBelow(e.target.checked);
+                        try {
+                          localStorage.setItem(CAMERA_BELOW_KEY, e.target.checked ? '1' : '0');
+                        } catch {
+                          /* storage unavailable */
+                        }
+                      }}
+                    />{' '}
+                    My camera is below the screen (for example, some gaming laptops such as the Lenovo Legion)
+                  </label>
+                  <PositionGuide videoRef={videoRef} getPosition={p.getPosition} onReadyChange={setPositioned} cameraBelow={cameraBelow} />
                 </div>
               </div>
             )}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GAZE } from '../config';
+import { GAZE, HEAD_DRIFT, RECENTRE } from '../config';
+import { paintingRect } from '../services/layout';
 import { runCalibration, type TargetInfo } from '../services/calibration';
 import { EngineError, GazeEngine } from '../services/gazeEngine';
 import { predict, type RidgeModel } from '../services/regression';
 import { PointFilter } from '../services/smoothing';
-import type { CalibrationResult, FaceFrame, GazeEstimate } from '../types';
+import type { CalibrationResult, FaceFrame, GazeEstimate, HeadBaseline, HeadDrift } from '../types';
 
 export type EngineStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -37,6 +38,14 @@ export function useGazeTracking() {
   /** Latest face position, read by the positioning guide. */
   const getPosition = useCallback(() => positionRef.current, []);
   const stats = useRef({ frames: 0, face: 0, valid: 0, since: performance.now() });
+  /** Head position at calibration, and a constant offset from the last re-centre. */
+  const baselineRef = useRef<HeadBaseline | null>(null);
+  const biasRef = useRef({ x: 0, y: 0 });
+  const driftSince = useRef<number | null>(null);
+  const driftKind = useRef<HeadDrift>(null);
+  const [drift, setDrift] = useState<HeadDrift>(null);
+  /** Raw (unsmoothed, uncorrected) predictions are collected here during a re-centre. */
+  const rawSink = useRef<((p: { x: number; y: number }) => void) | null>(null);
 
   /** Live tracking diagnostics since the last call (for researcher mode). */
   const takeStats = useCallback(() => {
@@ -54,6 +63,24 @@ export function useGazeTracking() {
   const onFrame = useCallback((frame: FaceFrame) => {
     const has = frame.features !== null;
     positionRef.current = frame.position ?? null;
+    // Compare the head with where it was during calibration.
+    const b = baselineRef.current, q = frame.position;
+    if (b && q) {
+      const ratio = q.size / b.size;
+      const kind: HeadDrift =
+        ratio > 1 + HEAD_DRIFT.sizeRatio ? 'closer'
+        : ratio < 1 - HEAD_DRIFT.sizeRatio ? 'further'
+        : Math.abs(q.yaw - b.yaw) > HEAD_DRIFT.angle || Math.abs(q.pitch - b.pitch) > HEAD_DRIFT.angle ? 'turned'
+        : Math.hypot(q.cx - b.cx, q.cy - b.cy) > HEAD_DRIFT.shift ? 'moved'
+        : null;
+      if (kind) {
+        if (driftSince.current === null) driftSince.current = frame.t;
+        driftKind.current = frame.t - driftSince.current >= HEAD_DRIFT.holdMs ? kind : driftKind.current;
+      } else {
+        driftSince.current = null;
+        driftKind.current = null;
+      }
+    }
     stats.current.frames++;
     if (has) stats.current.face++;
     if (has) {
@@ -72,7 +99,9 @@ export function useGazeTracking() {
     if (!model || gazeListeners.current.size === 0) return;
     let estimate: GazeEstimate | null = null;
     if (frame.features) {
-      const p = predict(model, frame.features);
+      const raw = predict(model, frame.features);
+      rawSink.current?.(raw);
+      const p = { x: raw.x - biasRef.current.x, y: raw.y - biasRef.current.y };
       const w = window.innerWidth, h = window.innerHeight, tol = GAZE.offscreenTolerance;
       const valid = Number.isFinite(p.x) && Number.isFinite(p.y) && p.x > -w * tol && p.x < w * (1 + tol) && p.y > -h * tol && p.y < h * (1 + tol);
       if (valid) {
@@ -138,11 +167,59 @@ export function useGazeTracking() {
     if (!engine) throw new Error('Engine not ready');
     modelRef.current = null;
     setCalibration(null);
-    const out = await runCalibration(engine, { width: window.innerWidth, height: window.innerHeight }, onTarget, signal);
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const out = await runCalibration(engine, { width: vw, height: vh }, onTarget, signal, {}, paintingRect(vw, vh));
     modelRef.current = out.model;
+    baselineRef.current = out.baseline;
+    biasRef.current = { x: 0, y: 0 };
+    driftSince.current = null;
+    driftKind.current = null;
+    setDrift(null);
     filterRef.current.reset();
     setCalibration(out.result);
     return out.result;
+  }, []);
+
+  /**
+   * One-dot re-centre: the visitor looks at a dot in the middle of the painting.
+   * The average offset between the model's estimate and the dot is removed
+   * from later estimates, and the current head position becomes the new
+   * reference. Fixes a constant shift (e.g. after leaning) without recalibrating.
+   * Returns the offset removed, in px, or null if too few frames were seen.
+   */
+  const recentre = useCallback(async (target: { x: number; y: number }, signal: AbortSignal): Promise<number | null> => {
+    if (!modelRef.current) return null;
+    const wait = (ms: number) =>
+      new Promise<void>((res, rej) => {
+        const id = window.setTimeout(res, ms);
+        signal.addEventListener('abort', () => (window.clearTimeout(id), rej(new Error('aborted'))), { once: true });
+      });
+    await wait(RECENTRE.settleMs);
+    const got: { x: number; y: number }[] = [];
+    const poses: HeadBaseline[] = [];
+    rawSink.current = (p) => {
+      got.push(p);
+      const q = positionRef.current;
+      if (q) poses.push({ cx: q.cx, cy: q.cy, size: q.size, yaw: q.yaw, pitch: q.pitch });
+    };
+    try {
+      await wait(RECENTRE.sampleMs);
+    } finally {
+      rawSink.current = null;
+    }
+    if (got.length < RECENTRE.minSamples) return null;
+    const mx = got.reduce((s, p) => s + p.x, 0) / got.length;
+    const my = got.reduce((s, p) => s + p.y, 0) / got.length;
+    biasRef.current = { x: mx - target.x, y: my - target.y };
+    if (poses.length) {
+      const n = poses.length;
+      baselineRef.current = (['cx', 'cy', 'size', 'yaw', 'pitch'] as const).reduce((b, k) => ({ ...b, [k]: poses.reduce((s, q) => s + q[k], 0) / n }), {} as HeadBaseline);
+    }
+    driftSince.current = null;
+    driftKind.current = null;
+    setDrift(null);
+    filterRef.current.reset();
+    return Math.round(Math.hypot(biasRef.current.x, biasRef.current.y));
   }, []);
 
   const subscribeGaze = useCallback((l: GazeListener) => {
@@ -171,6 +248,9 @@ export function useGazeTracking() {
       videoRef.current = null;
     }
     modelRef.current = null;
+    baselineRef.current = null;
+    biasRef.current = { x: 0, y: 0 };
+    setDrift(null);
     gazeListeners.current.clear();
     faceCount.current = 0;
     setFaceReady(false);
@@ -188,6 +268,8 @@ export function useGazeTracking() {
     const id = window.setInterval(() => {
       const isLost = performance.now() - lastFaceAt.current > GAZE.lostAfterMs;
       setLost((prev) => (prev === isLost ? prev : isLost));
+      const d = isLost ? null : driftKind.current;
+      setDrift((prev) => (prev === d ? prev : d));
     }, 200);
     return () => window.clearInterval(id);
   }, [engineStatus]);
@@ -201,6 +283,8 @@ export function useGazeTracking() {
     facePresent,
     lost,
     calibration,
+    drift,
+    recentre,
     hasModel: calibration !== null,
     delegate,
     init,

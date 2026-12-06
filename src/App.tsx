@@ -50,6 +50,10 @@ export default function App() {
   const [researcherOpen, setResearcherOpen] = useState(false);
   const [debug, setDebug] = useState<DebugInfo | null>(null);
   const [resizeNotice, setResizeNotice] = useState(false);
+  /** One-dot re-centre in progress: the dot position on screen. */
+  const [recentreDot, setRecentreDot] = useState<{ x: number; y: number } | null>(null);
+  const recentringRef = useRef(false);
+  const recentreAbort = useRef<AbortController | null>(null);
 
   const camera = useCamera();
   const tracking = useGazeTracking();
@@ -138,7 +142,7 @@ export default function App() {
       const s = settingsRef.current;
       // Gaze keeps updating the detail as the visitor looks around. Only Gaze
       // Lock and a short reading hold after each change stop it.
-      const blocked = lockedRef.current || (selectedRef.current !== null && performance.now() - selectedAtRef.current < s.readingHoldMs);
+      const blocked = recentringRef.current || lockedRef.current || (selectedRef.current !== null && performance.now() - selectedAtRef.current < s.readingHoldMs);
 
       let candidateId: string | null = null;
       let onPainting = false;
@@ -467,6 +471,31 @@ export default function App() {
     );
   }
 
+  const L = UI[settings.lang];
+  const startRecentre = async () => {
+    const frame = frameRef.current;
+    if (!frame || recentringRef.current) return;
+    const r = frame.getBoundingClientRect();
+    // Centre of the painting, between Damayanti and the swan.
+    const dot = { x: r.left + r.width * 0.5, y: r.top + r.height * 0.4 };
+    recentreAbort.current?.abort();
+    const ac = new AbortController();
+    recentreAbort.current = ac;
+    recentringRef.current = true;
+    setRecentreDot(dot);
+    sessionLogger.log('calibration', { phase: 'recentre-started', drift: tracking.drift });
+    try {
+      const offset = await tracking.recentre(dot, ac.signal);
+      sessionLogger.log('calibration', { phase: offset === null ? 'recentre-failed' : 'recentre-done', offsetPx: offset });
+    } catch {
+      sessionLogger.log('calibration', { phase: 'recentre-cancelled' });
+    } finally {
+      recentringRef.current = false;
+      setRecentreDot(null);
+    }
+  };
+  const driftText = tracking.drift ? L.drift[tracking.drift] : null;
+
   // Experience: the painting at full height, one quiet text column beside it.
   const status: { tone: 'on' | 'warn' | 'off'; text: string } =
     mode === 'manual'
@@ -491,7 +520,8 @@ export default function App() {
       <Reader
         gazeMode={mode === 'gaze'}
         status={status}
-        notice={resizeNotice && mode === 'gaze' ? UI[settings.lang].notice : null}
+        notice={mode !== 'gaze' ? null : resizeNotice ? L.notice : driftText}
+        onRecentre={mode === 'gaze' && tracking.hasModel ? startRecentre : undefined}
         regions={REGIONS}
         selected={selected}
         selectedSource={selectedSource}
@@ -516,6 +546,12 @@ export default function App() {
         extraAction={researcherButton || undefined}
       />
       {mode === 'gaze' && <div ref={markerRef} className="gaze-marker" style={{ display: 'none' }} aria-hidden="true" />}
+      {recentreDot && (
+        <div className="recentre" role="dialog" aria-label={L.recentring}>
+          <div className="calib-dot" data-state="sample" style={{ left: recentreDot.x, top: recentreDot.y }} aria-hidden="true" />
+          <p className="recentre-text" role="status">{L.recentring}</p>
+        </div>
+      )}
       {researcherPanel}
     </div>
   );
