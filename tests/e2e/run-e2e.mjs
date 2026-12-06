@@ -77,6 +77,7 @@ const browser = await chromium.launch({
   check('camera not requested before user action', (await page.evaluate(() => window.__cameraRequests)) === 0);
   await page.getByRole('button', { name: 'Continue without camera' }).click();
   await page.waitForSelector('.art-frame img');
+  await page.waitForFunction(() => document.querySelector('.art-frame img').complete, null, { timeout: 10000 }).catch(() => {});
   const imgOk = await page.evaluate(() => {
     const img = document.querySelector('.art-frame img');
     return img.complete && img.naturalWidth === 690 && img.naturalHeight === 1200 && img.getAttribute('src').endsWith('images/hamse-damayanti.png');

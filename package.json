@@ -1,8 +1,8 @@
 {
-  "name": "drishti",
+  "name": "artsee",
   "private": true,
   "version": "0.1.0",
-  "description": "Drishti: gaze-responsive interpretation prototype (M.Des Capstone, NIFT Mumbai). Prototype 1 of 2.",
+  "description": "ArtSee: gaze-responsive interpretation prototype (M.Des Capstone, NIFT Mumbai). Prototype 1 of 2.",
   "type": "module",
   "scripts": {
     "setup-assets": "node scripts/setup-assets.mjs",

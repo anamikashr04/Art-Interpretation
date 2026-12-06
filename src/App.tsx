@@ -6,6 +6,7 @@ import { ExplorationSummary } from './components/ExplorationSummary';
 import { Reader } from './components/Reader';
 import { ResearcherPanel } from './components/ResearcherPanel';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { Splash } from './components/Splash';
 import { DEFAULT_SETTINGS, GAZE, STORAGE_KEYS } from './config';
 import { ARTWORK } from './data/artwork';
 import { UI } from './i18n';
@@ -37,6 +38,7 @@ function loadSettings(): AppSettings {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
+  const [showSplash, setShowSplash] = useState(true);
   const [mode, setMode] = useState<Mode>('manual');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<InteractionSource | null>(null);
@@ -398,6 +400,8 @@ export default function App() {
       takeStats={tracking.takeStats}
     />
   );
+
+  if (showSplash) return <Splash onDone={() => setShowSplash(false)} />;
 
   if (screen === 'welcome') {
     return (

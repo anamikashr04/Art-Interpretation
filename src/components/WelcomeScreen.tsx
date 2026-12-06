@@ -1,4 +1,5 @@
 import { ARTWORK } from '../data/artwork';
+import { assetUrl } from '../assetUrl';
 
 interface Props {
   onBegin: () => void;
@@ -9,7 +10,9 @@ export function WelcomeScreen({ onBegin }: Props) {
     <main className="screen-center">
       <div className="intro">
         <p className="eyebrow">Research prototype</p>
-        <h1>Drishti</h1>
+        <h1>
+          <img className="brand-logo" src={assetUrl('images/artsee-logo.png')} alt="ArtSee" />
+        </h1>
         <p className="artline">
           {ARTWORK.title} · {ARTWORK.artist}, {ARTWORK.year}
         </p>

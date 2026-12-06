@@ -1,4 +1,4 @@
-# Drishti · Prototype 1
+# ArtSee · Prototype 1
 
 A gaze-responsive art interpretation prototype for **Hamse Damayanti** (Raja Ravi Varma, 1899).
 M.Des Capstone Project, NIFT Mumbai. Research artefact for controlled participant testing.
@@ -10,7 +10,7 @@ Look at a detail of the painting; when your attention rests on it (about 1.8 s) 
 1. Upload **all** files in this folder, including the hidden `.github` folder (it holds the deploy workflow). The easiest way is the command line:
    ```bash
    cd drishti
-   git init && git add . && git commit -m "Drishti prototype"
+   git init && git add . && git commit -m "ArtSee prototype"
    git branch -M main
    git remote add origin https://github.com/anamikashr04/Art-Interpretation.git
    git push -u origin main
@@ -213,7 +213,7 @@ Researcher panel: dwell threshold, reading hold and cooldown sliders; debug outl
 ```bash
 git init            # already done in the delivered folder
 git add -A
-git commit -m "Drishti prototype 1"
+git commit -m "ArtSee prototype 1"
 gh repo create look-closer --private --source=. --push
 # or create a PRIVATE repo on github.com, then:
 git remote add origin git@github.com:<you>/look-closer.git
