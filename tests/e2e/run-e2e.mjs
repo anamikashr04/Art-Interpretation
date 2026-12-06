@@ -40,7 +40,11 @@ async function openDetails(page) {
   if (!open) await page.locator('.all-details summary').click();
 }
 
+// Visitor sessions are kept in memory only (never written to storage).
 async function logs(page) {
+  return page.evaluate(() => [window.__artseeSession?.()].filter(Boolean));
+}
+async function stored(page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('look-closer:sessions:v1') ?? '[]'));
 }
 
@@ -72,6 +76,7 @@ const browser = await chromium.launch({
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE);
   await page.screenshot({ path: `${SHOTS}/01-welcome.png` });
+  { const w = await page.locator('.academic').innerText(); check('welcome states academic use, no recording, no prototype count', /academic purposes only/i.test(w) && /nothing is recorded, saved or uploaded/i.test(w) && !/1 of 2/.test(await page.evaluate(() => document.body.innerText)), w); }
   await page.getByRole('button', { name: 'Begin' }).click();
   await page.screenshot({ path: `${SHOTS}/02-camera-intro.png` });
   check('camera not requested before user action', (await page.evaluate(() => window.__cameraRequests)) === 0);
@@ -137,6 +142,7 @@ const browser = await chromium.launch({
   check('manual selections logged as region_selected_manual', ev.filter((t) => t === 'region_selected_manual').length === 2);
   check('recommendation selection logged separately', ev.includes('recommendation_selected') && ev.includes('recommendation_impression'));
   check('no gaze events in manual session', !ev.includes('region_selected_gaze'));
+  check('visitor session not saved to browser storage', (await stored(page)).length === 0);
   check('no page errors (manual)', errors.length === 0, errors.join(' | '));
 
   // Recorded voice plays when a recording exists (test build has en/face.wav)
@@ -243,6 +249,11 @@ const browser = await chromium.launch({
   check('dwell needed (no instant trigger)', latency >= 1500, `${latency} ms`);
   check('opened-by label says gaze', (await page.locator('.detail-origin').innerText()) === 'Opened by your gaze');
   await page.screenshot({ path: `${SHOTS}/11-gaze-hamsa.png` });
+  check('camera self-view shown during gaze mode', await page.locator('.selfview video').isVisible());
+  await page.locator('.selfview-min').click();
+  check('self-view can be minimised', (await page.locator('.selfview').count()) === 0 && (await page.locator('.selfview-pill').isVisible()));
+  await page.locator('.selfview-pill').click();
+  check('self-view can be restored', await page.locator('.selfview video').isVisible());
 
   // Reading hold: moving to the face immediately should not switch within hold
   const face = await regionCenter(page, 310, 270);

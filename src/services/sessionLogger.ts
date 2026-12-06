@@ -2,8 +2,9 @@ import { APP_VERSION, STORAGE_KEYS } from '../config';
 import type { LogEvent, LogEventType, SessionRecord } from '../types';
 
 /**
- * Local research log. Stores the minimum interaction events in this
- * browser's localStorage. Nothing is sent anywhere. If storage is not
+ * Local research log. Events are kept in memory for the current visit only.
+ * They are written to this browser's localStorage only in researcher mode
+ * (?researcher), for a moderated study session. Nothing is sent anywhere. If storage is not
  * available (private window, blocked site data) events are kept in memory
  * for the current page only, and `storageAvailable` is false.
  *
@@ -22,7 +23,11 @@ function readAll(): SessionRecord[] {
   }
 }
 
+/** Visitors' sessions are never saved; only a moderated researcher session persists. */
+const PERSIST = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('researcher');
+
 function writeAll(sessions: SessionRecord[]): boolean {
+  if (!PERSIST) return true;
   try {
     localStorage.setItem(STORAGE_KEYS.sessions, JSON.stringify(sessions));
     return true;
@@ -51,6 +56,8 @@ class SessionLogger {
     } catch {
       this.storageAvailable = false;
     }
+    // Read-only, in-memory view of the current visit for automated tests.
+    if (typeof window !== 'undefined') (window as unknown as { __artseeSession?: () => SessionRecord | null }).__artseeSession = () => this.session;
   }
 
   get current(): SessionRecord | null {

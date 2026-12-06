@@ -1154,3 +1154,96 @@ dialog.research::backdrop {
   color: var(--muted, inherit);
   cursor: pointer;
 }
+
+/* ---------- Self-view (video-call style) ---------- */
+.selfview {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 40;
+  width: 200px;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+.selfview[data-face='false'] {
+  border-color: #e6a23c;
+}
+.selfview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+.selfview figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #f3c26b;
+  text-align: center;
+}
+.selfview-min {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+.selfview-min:hover,
+.selfview-min:focus-visible {
+  background: rgba(0, 0, 0, 0.8);
+}
+.selfview-pill {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 40;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 20, 20, 0.85);
+  color: #eee;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.selfview-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4caf50;
+}
+.selfview-pill[data-face='false'] .selfview-dot {
+  background: #e6a23c;
+}
+@media (max-width: 900px) {
+  .selfview {
+    width: 120px;
+  }
+}
+.academic {
+  margin-top: 32px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}

@@ -6,6 +6,7 @@ import { ExplorationSummary } from './components/ExplorationSummary';
 import { Reader } from './components/Reader';
 import { ResearcherPanel } from './components/ResearcherPanel';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { SelfView } from './components/SelfView';
 import { Splash } from './components/Splash';
 import { DEFAULT_SETTINGS, GAZE, STORAGE_KEYS } from './config';
 import { ARTWORK } from './data/artwork';
@@ -546,6 +547,7 @@ export default function App() {
         extraAction={researcherButton || undefined}
       />
       {mode === 'gaze' && <div ref={markerRef} className="gaze-marker" style={{ display: 'none' }} aria-hidden="true" />}
+      {mode === 'gaze' && !recentreDot && <SelfView stream={camera.stream} facePresent={tracking.facePresent} lang={settings.lang} />}
       {recentreDot && (
         <div className="recentre" role="dialog" aria-label={L.recentring}>
           <div className="calib-dot" data-state="sample" style={{ left: recentreDot.x, top: recentreDot.y }} aria-hidden="true" />

@@ -53,13 +53,7 @@ export function CameraPermission(p: Props) {
     <main className="screen-center">
       <div className="intro">
         <h2>Let your eyes guide the experience.</h2>
-        <p className="lead">
-          This prototype uses your webcam to estimate where you are looking at the artwork. Camera access is optional. You can continue using
-          manual selection if you prefer.
-        </p>
-        <p className="note" style={{ marginTop: 12 }}>
-          Video is processed in this browser and is not recorded or uploaded.
-        </p>
+        <p className="lead">Your webcam shows ArtSee where you are looking. It is optional: you can also tap or click the details.</p>
 
         {showIntro && (
           <div className="actions">
