@@ -1,6 +1,7 @@
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import type { FaceFrame } from '../types';
 import { extractFeatures } from './gazeFeatures';
+import { assetUrl } from '../assetUrl';
 
 /**
  * Wrapper around MediaPipe Face Landmarker (Tasks Vision, Apache 2.0).
@@ -16,8 +17,8 @@ import { extractFeatures } from './gazeFeatures';
  * scripts/setup-assets.mjs.
  */
 
-export const WASM_BASE = '/mediapipe/wasm';
-export const MODEL_PATH = '/mediapipe/face_landmarker.task';
+export const WASM_BASE = assetUrl('mediapipe/wasm');
+export const MODEL_PATH = assetUrl('mediapipe/face_landmarker.task');
 
 export type EngineErrorKind = 'model-missing' | 'load-failed' | 'runtime';
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { narrationText } from '../services/panelContent';
 import type { Lang, Region, SpeechState } from '../types';
 import { useSpeechSynthesis } from './useSpeechSynthesis';
+import { assetUrl } from '../assetUrl';
 
 /**
  * Narration in the researcher's own recorded voice, with the browser voice
@@ -19,7 +20,7 @@ export type NarrationSource = 'recording' | 'voice';
 
 export async function findRecording(lang: Lang, regionId: string): Promise<string | null> {
   for (const ext of EXTENSIONS) {
-    const url = `/audio/${lang}/${regionId}.${ext}`;
+    const url = assetUrl(`audio/${lang}/${regionId}.${ext}`);
     try {
       const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
       const type = res.headers.get('content-type') ?? '';

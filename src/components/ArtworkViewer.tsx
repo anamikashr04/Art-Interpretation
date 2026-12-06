@@ -116,7 +116,7 @@ export function ArtworkViewer({ regions, frameRef, highlightRef, selectedId, fla
     <section className="stage" ref={stageRef} aria-label="Painting">
       {loadError ? (
         <div className="alert art-error" role="alert">
-          The artwork image could not be loaded. Check that public{ARTWORK.imageSrc} exists.
+          The artwork image could not be loaded. Check that public/images/hamse-damayanti.png exists.
         </div>
       ) : (
         size && (

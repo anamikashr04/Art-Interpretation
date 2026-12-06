@@ -9,7 +9,7 @@ export function WelcomeScreen({ onBegin }: Props) {
     <main className="screen-center">
       <div className="intro">
         <p className="eyebrow">Research prototype</p>
-        <h1>Look Closer</h1>
+        <h1>Drishti</h1>
         <p className="artline">
           {ARTWORK.title} · {ARTWORK.artist}, {ARTWORK.year}
         </p>

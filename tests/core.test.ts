@@ -228,3 +228,18 @@ test('panel blocks keep observation, interpretation and context separate; narrat
 test('every context item in the content file has a source', () => {
   for (const r of REGIONS) for (const c of r.content.context) assert.ok(c.source.trim().length > 0, `${r.id} context without source`);
 });
+
+test('every region has Hindi text, and Hindi narration matches the Hindi panel', async () => {
+  const { panelBlocks, narrationText } = await import('../src/services/panelContent.ts');
+  const { localizeRegion } = await import('../src/i18n.ts');
+  for (const r of REGIONS) {
+    const hi = localizeRegion(r, 'hi');
+    assert.notEqual(hi.title, r.title, `${r.id} has no Hindi title`);
+    assert.equal(hi.shapes, r.shapes);
+    const blocks = panelBlocks(r, 'hi');
+    const spoken = narrationText(r, 'hi');
+    assert.equal(spoken.length, blocks.length);
+    assert.equal(spoken[0], `${hi.title}।`);
+    assert.ok(blocks.every((b) => /[\u0900-\u097F]/.test(b.text) || b.kind === 'source'), `${r.id} has untranslated text`);
+  }
+});

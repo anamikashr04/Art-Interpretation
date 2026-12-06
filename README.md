@@ -1,9 +1,37 @@
-# LOOK CLOSER · Prototype 1
+# Drishti · Prototype 1
 
-A gaze-responsive interpretation prototype for **Hamse Damayanti** (Raja Ravi Varma, 1899).
-M.Des Capstone Project, NIFT Mumbai. Prototype 1 of 2. Research artefact for controlled participant testing.
+A gaze-responsive art interpretation prototype for **Hamse Damayanti** (Raja Ravi Varma, 1899).
+M.Des Capstone Project, NIFT Mumbai. Research artefact for controlled participant testing.
 
-> **Content status: DRAFT (15 Oct 2026).** At the researcher's request, `src/data/regions.ts` holds draft text written by Claude: observations describe only what is visible in the image; interpretations are framed as possible readings; context appears only where a source was found (Mahabharata, Vana Parva LIII, trans. K. M. Ganguli; Google Arts & Culture entry "Damayanti And Hamsam"). Every region is marked `reviewStatus: 'draft'` until the researcher approves it. The LOOK CLOSER deck has not yet been supplied.
+Look at a detail of the painting; when your attention rests on it (about 1.8 s) its interpretation opens. You can **read aloud** (English or Hindi), **lock gaze** on a detail (button or key `L`), or explore by mouse, touch or keyboard without the camera.
+
+## Put it on GitHub and get a live link (GitHub Pages)
+
+1. Upload **all** files in this folder, including the hidden `.github` folder (it holds the deploy workflow). The easiest way is the command line:
+   ```bash
+   cd drishti
+   git init && git add . && git commit -m "Drishti prototype"
+   git branch -M main
+   git remote add origin https://github.com/anamikashr04/Art-Interpretation.git
+   git push -u origin main
+   ```
+2. In the repository open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+3. Open the **Actions** tab: the "Deploy to GitHub Pages" workflow installs, tests, downloads the face model and builds. After about two minutes the site is live at `https://anamikashr04.github.io/Art-Interpretation/`.
+4. Open it in **Chrome or Edge on a laptop**, allow the camera, and calibrate. Use good front lighting and sit about an arm's length from the screen.
+
+Every later push to `main` redeploys automatically. Do not upload `node_modules`, `dist` or `public/mediapipe`: the workflow creates them.
+
+### Run it on your own laptop
+
+```bash
+npm install
+npm run dev        # opens http://localhost:5173 (downloads the face model on first run)
+npm test           # 17 unit tests
+```
+
+### Sound
+
+Narration plays your own recording from `public/audio/<en|hi>/<detail>.mp3` if one exists, otherwise the browser voice reads the on-screen text. Chrome and Edge include English and Hindi voices; Edge's "Natural" Indian voices (Neerja, Swara) sound best. Choose the voice under **Researcher → Voice**. See `docs/RECORDING_SCRIPT.md` for recording your own voice.
 
 ---
 
@@ -185,7 +213,7 @@ Researcher panel: dwell threshold, reading hold and cooldown sliders; debug outl
 ```bash
 git init            # already done in the delivered folder
 git add -A
-git commit -m "LOOK CLOSER prototype 1"
+git commit -m "Drishti prototype 1"
 gh repo create look-closer --private --source=. --push
 # or create a PRIVATE repo on github.com, then:
 git remote add origin git@github.com:<you>/look-closer.git

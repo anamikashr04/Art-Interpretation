@@ -1,4 +1,5 @@
 import type { Artwork } from '../types';
+import { assetUrl } from '../assetUrl';
 
 /**
  * Artwork metadata. Only the title, artist and year supplied in the
@@ -14,7 +15,7 @@ export const ARTWORK: Artwork = {
   title: 'Hamse Damayanti',
   artist: 'Raja Ravi Varma',
   year: '1899',
-  imageSrc: '/images/hamse-damayanti.png',
+  imageSrc: assetUrl('images/hamse-damayanti.png'),
   naturalWidth: 690,
   naturalHeight: 1200,
   altText:

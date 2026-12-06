@@ -35,6 +35,11 @@ const trackStreams = () => {
   }
 };
 
+async function openDetails(page) {
+  const open = await page.evaluate(() => document.querySelector('.all-details')?.open ?? false);
+  if (!open) await page.locator('.all-details summary').click();
+}
+
 async function logs(page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('look-closer:sessions:v1') ?? '[]'));
 }
@@ -55,9 +60,11 @@ const browser = await chromium.launch({
   await page.addInitScript(trackStreams);
   await page.addInitScript(() => {
     window.__spoken = [];
+    window.__spokenLang = [];
     const orig = window.speechSynthesis.speak.bind(window.speechSynthesis);
     window.speechSynthesis.speak = (u) => {
       window.__spoken.push(u.text);
+      window.__spokenLang.push(u.lang);
       return orig(u);
     };
   });
@@ -72,49 +79,52 @@ const browser = await chromium.launch({
   await page.waitForSelector('.art-frame img');
   const imgOk = await page.evaluate(() => {
     const img = document.querySelector('.art-frame img');
-    return img.complete && img.naturalWidth === 690 && img.naturalHeight === 1200 && img.getAttribute('src') === '/images/hamse-damayanti.png';
+    return img.complete && img.naturalWidth === 690 && img.naturalHeight === 1200 && img.getAttribute('src').endsWith('images/hamse-damayanti.png');
   });
   check('exact artwork file loads at 690x1200', imgOk);
   const box = await page.locator('.art-frame').boundingBox();
   check('artwork aspect ratio preserved', Math.abs(box.width / box.height - 690 / 1200) < 0.01, `${box.width.toFixed(0)}x${box.height.toFixed(0)}`);
-  const panelBox = await page.locator('.panel').boundingBox();
+  const panelBox = await page.locator('.reader').boundingBox();
   check('panel does not cover the painting', panelBox.x >= box.x + box.width - 1);
   const stageBox = await page.locator('.stage').boundingBox();
   const ratio = stageBox.width / 1440;
   check('stage takes about 65-70% of width', ratio > 0.6 && ratio < 0.72, ratio.toFixed(2));
   check('camera not requested in manual mode', (await page.evaluate(() => window.__cameraRequests)) === 0);
-  check('tracking pill shows manual', (await page.locator('.tracking-pill').innerText()).includes('Manual selection'));
+  check('status shows manual mode', (await page.locator('.reader-status').innerText()).includes('Click to explore'));
+  check('painting fills the full screen height', Math.abs(box.height - 900) <= 2, `${box.height}px of 900px`);
   await page.screenshot({ path: `${SHOTS}/03-manual-start.png` });
 
   // pointer selection on the face
   const face = await regionCenter(page, 310, 270);
   await page.mouse.click(face.x, face.y);
-  await page.waitForSelector('.panel h2:has-text("Damayanti\'s face")');
+  await page.waitForSelector('.reader h2:has-text("Damayanti\'s face")');
   check('click on face opens its interpretation', true);
-  check('opened-by label says Selected', (await page.locator('.opened-by').innerText()) === 'Selected');
+  check('opened-by label says Selected', (await page.locator('.detail-origin').innerText()) === 'Selected');
   await page.screenshot({ path: `${SHOTS}/04-manual-face.png` });
 
   // keyboard selection via list
-  await page.locator('.region-list button', { hasText: 'The Hamsa' }).focus();
+  await openDetails(page);
+  await page.locator('.all-details li button', { hasText: 'The Hamsa' }).focus();
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.panel h2:has-text("The Hamsa")');
+  await page.waitForSelector('.reader h2:has-text("The Hamsa")');
   check('keyboard selection from list works', true);
   const focused = await page.evaluate(() => document.activeElement?.tagName + ':' + document.activeElement?.textContent);
   check('focus moves to new heading after keyboard selection', focused.startsWith('H2:'), focused);
 
   // recommendation
-  const sugg = await page.locator('.suggestion').innerText();
-  await page.locator('.suggestion').click();
-  const h2 = await page.locator('.panel h2').innerText();
+  const sugg = await page.locator('.next-link').innerText();
+  await page.locator('.next-link').click();
+  const h2 = await page.locator('.reader h2').innerText();
   check('Explore next opens the suggested detail', sugg.includes(h2), `${sugg.replace(/\s+/g, ' ')} -> ${h2}`);
-  check('no Gaze Lock in manual mode', (await page.getByRole('button', { name: /Lock this detail/ }).count()) === 0);
+  check('no Gaze Lock in manual mode', (await page.getByRole('button', { name: /Lock gaze/ }).count()) === 0);
 
   // audio: honest state
-  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  await page.getByRole('button', { name: /Read aloud/ }).click();
+  check('Read aloud toggle shows On', (await page.getByRole('button', { name: /Read aloud/ }).getAttribute('aria-pressed')) === 'true');
   await page.waitForTimeout(4600);
-  const audioStatus = await page.locator('.audio-status').innerText();
+  const audioStatus = await page.locator('.audio-line').innerText();
   const spoken = (await page.evaluate(() => window.__spoken.join(' '))).replace(/\s+/g, ' ').trim();
-  const shown = (await page.locator('.panel article').evaluate((el) => [...el.querySelectorAll('h2, h3, p:not(.opened-by):not(.panel-kicker)')].map((n) => n.textContent.trim()).join(' ')))
+  const shown = (await page.locator('.reader article').evaluate((el) => [...el.querySelectorAll('h2, h3, p:not(.detail-origin)')].map((n) => n.textContent.trim()).join(' ')))
     .replace(/\s+/g, ' ')
     .trim();
   const norm = (t) => t.replace(/[.\s]+/g, ' ').trim();
@@ -128,11 +138,36 @@ const browser = await chromium.launch({
   check('no gaze events in manual session', !ev.includes('region_selected_gaze'));
   check('no page errors (manual)', errors.length === 0, errors.join(' | '));
 
+  // Recorded voice plays when a recording exists (test build has en/face.wav)
+  await openDetails(page);
+  await page.locator('.all-details li button', { hasText: "Damayanti's face" }).click();
+  await page.waitForTimeout(1200);
+  const recLine = await page.locator('.audio-line').innerText();
+  check('own recording plays when available', recLine.includes('recording'), recLine);
+
+  // Language switch: Hindi text and Hindi narration
+  await page.evaluate(() => (window.__spoken = []));
+  await page.getByRole('button', { name: 'हिंदी' }).click();
+  await page.waitForTimeout(600);
+  const hiTitle = await page.locator('.reader h2').innerText();
+  check('Hindi switch changes the detail text', hiTitle === 'दमयंती का चेहरा', hiTitle);
+  const hiSpoken = await page.evaluate(() => window.__spoken.join(' '));
+  check('Hindi narration reads the Hindi text', hiSpoken.startsWith('दमयंती का चेहरा।'), hiSpoken.slice(0, 40));
+  const hiLang = await page.evaluate(() => window.__spokenLang?.at(-1));
+  check('Hindi narration uses a Hindi voice setting', hiLang?.startsWith('hi'), String(hiLang));
+  await page.screenshot({ path: `${SHOTS}/05b-hindi.png` });
+  await page.getByRole('button', { name: 'English' }).click();
+
+  // turn read aloud off again; R shortcut toggles it
+  await page.keyboard.press('r');
+  check('R shortcut toggles read aloud', (await page.getByRole('button', { name: /Read aloud/ }).getAttribute('aria-pressed')) === 'false');
+
   // explore everything -> completion state
+  await openDetails(page);
   for (const name of ["Damayanti's face", 'Her hand and gesture', 'Jewellery', 'The sari', 'The Hamsa', 'Column and pedestal', 'Garden and pond']) {
-    await page.locator('.region-list button', { hasText: name }).click();
+    await page.locator('.all-details li button', { hasText: name }).click();
   }
-  check('completion state when all explored', (await page.locator('.complete').count()) === 1);
+  check('completion state when all explored', (await page.locator('.next-done').count()) === 1);
   await page.screenshot({ path: `${SHOTS}/05-manual-complete.png` });
 
   await page.getByRole('button', { name: 'Finish' }).click();
@@ -153,6 +188,16 @@ const browser = await chromium.launch({
   await page.addInitScript(trackStreams);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.__spoken = [];
+    window.__spokenLang = [];
+    const orig = window.speechSynthesis.speak.bind(window.speechSynthesis);
+    window.speechSynthesis.speak = (u) => {
+      window.__spoken.push(u.text);
+      window.__spokenLang.push(u.lang);
+      return orig(u);
+    };
+  });
   await page.goto(`${BASE}/?researcher`);
   await page.getByRole('button', { name: 'Begin' }).click();
   await page.getByRole('button', { name: 'Enable camera' }).click();
@@ -176,41 +221,64 @@ const browser = await chromium.launch({
   await page.screenshot({ path: `${SHOTS}/10-calibration-result.png` });
   await page.getByRole('button', { name: 'Continue to the painting' }).click();
   await page.waitForSelector('.art-frame');
-  check('tracking pill shows eye tracking on', (await page.locator('.tracking-pill').innerText()).includes('Eye tracking on'));
+  check('tracking pill shows eye tracking on', (await page.locator('.reader-status').innerText()).includes('Eye tracking on'));
 
   // Look at the Hamsa
   const hamsa = await regionCenter(page, 590, 400);
   await page.evaluate((t) => (window.__SIM__ = { target: t }), hamsa);
   const t0 = Date.now();
-  await page.waitForSelector('.panel h2:has-text("The Hamsa")', { timeout: 8000 });
+  await page.waitForTimeout(1100);
+  const hl = await page.evaluate(() => {
+    const g = document.querySelector('.hl[data-region="hamsa"]');
+    return g ? parseFloat(getComputedStyle(g).getPropertyValue('--h')) || 0 : -1;
+  });
+  check('looked-at detail is highlighted while attention builds', hl > 0.3, String(hl));
+  const marker = await page.evaluate(() => getComputedStyle(document.querySelector('.gaze-marker')).display);
+  check('gaze marker shown on the painting', marker === 'block', marker);
+  await page.screenshot({ path: `${SHOTS}/10b-gaze-dwell.png` });
+  await page.waitForSelector('.reader h2:has-text("The Hamsa")', { timeout: 8000 });
   const latency = Date.now() - t0;
   check('steady gaze on the Hamsa opens it automatically', true, `${latency} ms`);
   check('dwell needed (no instant trigger)', latency >= 1500, `${latency} ms`);
-  check('opened-by label says gaze', (await page.locator('.opened-by').innerText()) === 'Opened by your gaze');
+  check('opened-by label says gaze', (await page.locator('.detail-origin').innerText()) === 'Opened by your gaze');
   await page.screenshot({ path: `${SHOTS}/11-gaze-hamsa.png` });
 
   // Reading hold: moving to the face immediately should not switch within hold
   const face = await regionCenter(page, 310, 270);
   await page.evaluate((t) => (window.__SIM__ = { target: t }), face);
   await page.waitForTimeout(2500);
-  check('reading hold prevents immediate switch', (await page.locator('.panel h2').innerText()) === 'The Hamsa');
-  await page.waitForSelector('.panel h2:has-text("Damayanti\'s face")', { timeout: 10000 });
+  check('reading hold prevents immediate switch', (await page.locator('.reader h2').innerText()) === 'The Hamsa');
+  await page.waitForSelector('.reader h2:has-text("Damayanti\'s face")', { timeout: 10000 });
   check('after hold, steady gaze switches to the face', true);
 
+  // Read aloud follows gaze: a newly gaze-opened detail is read automatically
+  await page.getByRole('button', { name: /Read aloud/ }).click();
+  await page.evaluate(() => (window.__spoken = []));
+  await page.evaluate((t) => (window.__SIM__ = { target: t }), hamsa);
+  await page.waitForSelector('.reader h2:has-text("The Hamsa")', { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const autoSpoken = await page.evaluate(() => window.__spoken.join(' '));
+  check('read aloud reads each gaze-opened detail', autoSpoken.startsWith('The Hamsa.'), autoSpoken.slice(0, 50));
+  await page.screenshot({ path: `${SHOTS}/11b-read-aloud.png` });
+  await page.getByRole('button', { name: /Read aloud/ }).click();
+  await page.evaluate((t) => (window.__SIM__ = { target: t }), face);
+  await page.waitForSelector('.reader h2:has-text("Damayanti\'s face")', { timeout: 10000 });
+
   // Gaze Lock
-  await page.getByRole('button', { name: 'Lock this detail' }).click();
+  await page.getByRole('button', { name: /Lock gaze/ }).click();
   const sari = await regionCenter(page, 220, 700);
   await page.evaluate((t) => (window.__SIM__ = { target: t }), sari);
   await page.waitForTimeout(7000);
-  check('Gaze Lock keeps the detail while looking elsewhere', (await page.locator('.panel h2').innerText()) === "Damayanti's face");
+  check('Gaze Lock keeps the detail while looking elsewhere', (await page.locator('.reader h2').innerText()) === "Damayanti's face");
   await page.screenshot({ path: `${SHOTS}/12-gaze-locked.png` });
-  await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.waitForSelector('.panel h2:has-text("The sari")', { timeout: 8000 });
+  await page.getByRole('button', { name: /Lock gaze/ }).click();
+  await page.waitForSelector('.reader h2:has-text("The sari")', { timeout: 8000 });
   check('after unlock, gaze switches to the sari', true);
 
   // Manual selection still works in gaze mode, and is logged as manual
-  await page.locator('.region-list button', { hasText: 'Jewellery' }).click();
-  check('manual selection works during gaze mode', (await page.locator('.panel h2').innerText()) === 'Jewellery');
+  await openDetails(page);
+  await page.locator('.all-details li button', { hasText: 'Jewellery' }).click();
+  check('manual selection works during gaze mode', (await page.locator('.reader h2').innerText()) === 'Jewellery');
 
   // Rapid alternation between two regions should not trigger
   await page.waitForTimeout(4500);
@@ -220,18 +288,18 @@ const browser = await chromium.launch({
     await page.evaluate((t) => (window.__SIM__ = { target: t }), i % 2 ? garden : arch);
     await page.waitForTimeout(500);
   }
-  check('rapid switching between regions does not trigger', (await page.locator('.panel h2').innerText()) === 'Jewellery');
+  check('rapid switching between regions does not trigger', (await page.locator('.reader h2').innerText()) === 'Jewellery');
 
   // Face lost
   await page.evaluate(() => (window.__SIM__ = { facePresent: false }));
-  await page.waitForTimeout(1500);
-  const pill = await page.locator('.tracking-pill').innerText();
-  check('tracking temporarily unavailable shown when face lost', pill.includes('face not visible'), pill);
-  check('last interpretation retained when tracking lost', (await page.locator('.panel h2').innerText()) === 'Jewellery');
+  await page.waitForTimeout(2500);
+  const pill = await page.locator('.reader-status').innerText();
+  check('tracking temporarily unavailable shown when face lost', pill.toLowerCase().includes('not visible'), pill);
+  check('last interpretation retained when tracking lost', (await page.locator('.reader h2').innerText()) === 'Jewellery');
   await page.screenshot({ path: `${SHOTS}/13-face-lost.png` });
   await page.evaluate((t) => (window.__SIM__ = { target: t }), garden);
   await page.waitForTimeout(1000);
-  check('tracking restored', (await page.locator('.tracking-pill').innerText()).includes('Eye tracking on'));
+  check('tracking restored', (await page.locator('.reader-status').innerText()).includes('Eye tracking on'));
 
   // Researcher debug overlay
   await page.getByRole('button', { name: 'Researcher' }).click();
@@ -327,7 +395,7 @@ await browser.close();
   await page.waitForTimeout(300);
   const hamsa = await regionCenter(page, 590, 400);
   await page.mouse.click(hamsa.x, hamsa.y);
-  check('mapping stays aligned after resize', (await page.locator('.panel h2').innerText()) === 'The Hamsa');
+  check('mapping stays aligned after resize', (await page.locator('.reader h2').innerText()) === 'The Hamsa');
   await b3.close();
 }
 
