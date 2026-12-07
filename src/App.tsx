@@ -16,7 +16,8 @@ import { useCamera } from './hooks/useCamera';
 import { useGazeTracking } from './hooks/useGazeTracking';
 import { useNarration } from './hooks/useNarration';
 import { DwellDetector } from './services/dwell';
-import { recommend } from './services/recommendationEngine';
+import { recommendSmart } from './services/recommendationEngine';
+import { visitStats } from './services/archetype';
 import { areaCandidate, viewportToArtwork } from './services/regionMapping';
 import { sessionLogger } from './services/sessionLogger';
 import type { AppSettings, ExplorationEntry, InteractionSource, Lang, ManualMethod, TrackingState } from './types';
@@ -129,7 +130,12 @@ export default function App() {
   );
 
   const explored = useMemo(() => new Set(history.map((h) => h.regionId)), [history]);
-  const suggestion = useMemo(() => recommend(REGIONS, DEFAULT_ORDER, selectedId, explored), [selectedId, explored]);
+  // Smarter rule-based suggestion: uses time spent per detail (recomputed when the detail changes).
+  const smart = useMemo(() => {
+    const st = visitStats(history, sessionLogger.elapsed());
+    return recommendSmart(REGIONS, DEFAULT_ORDER, selectedId, new Map(st.details.map((d) => [d.regionId, d.seconds])));
+  }, [selectedId, history]);
+  const suggestion = smart?.region ?? null;
 
   // Log each new suggestion shown (impression), separately from selections.
   const lastImpression = useRef<string | null>(null);
@@ -541,6 +547,7 @@ export default function App() {
         selectedSource={selectedSource}
         explored={explored}
         suggestion={suggestion}
+        suggestionReason={smart ? { reason: smart.reason, theme: smart.theme } : null}
         readAloud={settings.readAloud}
         locked={locked}
         speech={{ state: speech.state, error: speech.error }}

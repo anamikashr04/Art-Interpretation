@@ -15,6 +15,7 @@ interface Props {
   selectedSource: InteractionSource | null;
   explored: ReadonlySet<string>;
   suggestion: Region | null;
+  suggestionReason?: { reason: 'start' | 'related' | 'theme' | 'small' | 'order'; theme?: string } | null;
   readAloud: boolean;
   locked: boolean;
   speech: { state: SpeechState; error: string | null };
@@ -164,7 +165,17 @@ export function Reader(p: Props) {
 
         {p.suggestion ? (
           <button className="next-link" onClick={() => p.onRecommendationSelect(p.suggestion!.id)}>
-            <span className="next-label">{p.explored.size > 0 && p.selected ? t.because.replace('{x}', title(p.selected)) : p.explored.size > 0 ? t.next : t.startWith}</span>
+            <span className="next-label">
+              {p.suggestionReason?.reason === 'theme' && p.suggestionReason.theme
+                ? t.becauseTheme.replace('{x}', t.themes[p.suggestionReason.theme as keyof typeof t.themes] ?? p.suggestionReason.theme)
+                : p.suggestionReason?.reason === 'small'
+                  ? t.becauseSmall
+                  : p.explored.size > 0 && p.selected && p.suggestionReason?.reason === 'related'
+                    ? t.because.replace('{x}', title(p.selected))
+                    : p.explored.size > 0
+                      ? t.next
+                      : t.startWith}
+            </span>
             <span>{title(p.suggestion)}</span>
             <span aria-hidden="true">→</span>
           </button>

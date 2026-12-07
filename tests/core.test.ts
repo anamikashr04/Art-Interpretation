@@ -295,3 +295,17 @@ test('lenient area selection: an estimate just outside a small detail still sele
   // Selects the swan (head or body) rather than the garden behind it.
   assert.ok(['hamsa-head', 'hamsa'].includes(areaCandidate(REGIONS, p, null, 40 / 690, aspect)?.id ?? ''));
 });
+
+test('smart suggestions follow what the visitor lingers on, and explain why', async () => {
+  const { recommendSmart } = await import('../src/services/recommendationEngine.ts');
+  assert.equal(recommendSmart(REGIONS, DEFAULT_ORDER, null, new Map())?.reason, 'start');
+  // Long time on clothing details while on a non-clothing detail -> a clothing detail, reason "theme".
+  const sec = new Map([['sari', 40], ['zari-border', 30], ['pallu', 25], ['garden', 3]]);
+  const s = recommendSmart(REGIONS, DEFAULT_ORDER, 'garden', sec)!;
+  assert.ok(['blouse', 'sleeve-border', 'pleats'].includes(s.region.id), s.region.id);
+  // Never suggests explored or current details.
+  assert.ok(!sec.has(s.region.id) && s.region.id !== 'garden');
+  // Related link wins when time is spread evenly.
+  const r = recommendSmart(REGIONS, DEFAULT_ORDER, 'face', new Map([['face', 5]]))!;
+  assert.equal(r.region.id, 'hamsa-head'); assert.equal(r.reason, 'related');
+});
