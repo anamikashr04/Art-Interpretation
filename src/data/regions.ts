@@ -57,7 +57,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Damayanti tilts her head and rests her cheek against her fingers. Her eyes are turned towards the swan on the pedestal."], interpretation: ["Her resting head and lowered eyes can be read as quiet listening, or as someone lost in thought about what she is hearing."], context: [{ text: "Ravi Varma painted Damayanti more than once, following her life from a young girl to a married woman.", source: GAC }] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['hamsa-head', 'hair-flower', 'gesture'],
   },
   {
     id: "hair-flower",
@@ -68,7 +68,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Her dark hair is drawn back into a knot at the back of her head, with a pink flower tucked into it."], interpretation: ["The single flower is a small, fresh touch that softens the formal pose."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['face', 'jewellery', 'blouse'],
   },
   {
     id: "jewellery",
@@ -80,7 +80,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A long string of pearls hangs from her neck, and small gold earrings catch the light."], interpretation: ["The jewellery is fine but not heavy. It may hint at her royal status without drawing attention away from her face and the swan."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['face', 'gesture', 'feet'],
   },
   {
     id: "gesture",
@@ -91,7 +91,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["One hand is raised to her cheek, with purple and gold bangles at the wrist."], interpretation: ["The hand at the cheek is often read as a pose of thought or longing."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['face', 'resting-hands', 'jewellery'],
   },
   {
     id: "resting-hands",
@@ -102,7 +102,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Her other arm lies along the stone ledge. Her hands rest near its edge, with bangles at the wrist, close to where the swan stands."], interpretation: ["Resting her weight here brings her nearer to the swan, as if she has leaned in to hear it better."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['gesture', 'carved-ledge', 'hamsa'],
   },
   {
     id: "blouse",
@@ -113,7 +113,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A short-sleeved pink blouse covers her shoulder and upper arm."], interpretation: ["The soft pink sits between the red of the sari and the colour of her skin, easing the strong contrast."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['sleeve-border', 'sari', 'pallu'],
   },
   {
     id: "sleeve-border",
@@ -124,7 +124,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A wide gold band edges the sleeve of the blouse on her upper arm."], interpretation: ["The gold band repeats the gold of the sari border, tying her clothing together."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['zari-border', 'blouse', 'jewellery'],
   },
   {
     id: "pallu",
@@ -135,7 +135,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["The end of the sari is drawn over her shoulder and falls down the front of her body, edged with a gold border."], interpretation: ["The falling line of the pallu leads the eye down from her face towards her hands and the ledge."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['sari', 'zari-border', 'face'],
   },
   {
     id: "sari",
@@ -146,7 +146,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["She wears a deep red sari with a gold border over a pink blouse. The cloth falls in folds to her feet."], interpretation: ["The strong red makes her the first thing many viewers notice. Some read the colour as a sign of emotion or longing."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['zari-border', 'pleats', 'pallu'],
   },
   {
     id: "zari-border",
@@ -157,7 +157,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A gold border runs diagonally across the sari, from her waist down to her knees."], interpretation: ["The diagonal border adds movement to a still figure and draws a line through the painting towards the steps."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['sleeve-border', 'sari', 'pleats'],
   },
   {
     id: "pleats",
@@ -168,7 +168,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Near her feet, the sari falls in heavy folds, with its gold border turning at the hem."], interpretation: ["The careful light and shade on the folds shows how closely the painter studied fabric."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['sari', 'feet', 'steps'],
   },
   {
     id: "feet",
@@ -179,7 +179,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Her feet are bare on the pale stone step, and a gold anklet circles one ankle."], interpretation: ["Bare feet on cool stone suggest a private, unhurried moment at home rather than a public occasion."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['jewellery', 'steps', 'pleats'],
   },
   {
     id: "hamsa",
@@ -190,7 +190,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A white swan stands on a large green leaf on top of the pedestal, with its wings slightly raised."], interpretation: ["The swan bends towards her as if it is in the middle of speaking. You can read the painting as the moment the message is delivered."], context: [{ text: "In the Mahabharata, King Nala catches a swan with golden wings. It promises to speak of him to Damayanti, flies to her city, and tells her about Nala in human speech.", source: MB }] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['hamsa-head', 'face', 'lotus-leaf'],
   },
   {
     id: "hamsa-head",
@@ -201,7 +201,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["The swan's long neck curves up and its head, with an orange beak, turns towards Damayanti."], interpretation: ["The turned head creates a line of attention between the two figures, as if the swan is speaking to her."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['face', 'hamsa', 'gesture'],
   },
   {
     id: "lotus-leaf",
@@ -212,7 +212,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["The swan stands on a large green leaf laid over the top of the pedestal."], interpretation: ["The fresh green leaf sets off the white swan and links it to the water of the pond below."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['pond', 'hamsa', 'hanging-leaf'],
   },
   {
     id: "hanging-leaf",
@@ -223,7 +223,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A green leaf hangs over the side of the pedestal."], interpretation: ["Small natural touches like this soften the hard stone of the pedestal."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['lotus-leaf', 'pedestal', 'pond'],
   },
   {
     id: "column",
@@ -234,7 +234,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A tall column with vertical grooves rises behind her and runs out of the top of the picture."], interpretation: ["The column suggests a grand palace setting and gives the scene its height."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['column-base', 'carved-ledge', 'garden'],
   },
   {
     id: "column-base",
@@ -245,7 +245,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["The base of the column is carved with a band of petal-like forms above stepped mouldings."], interpretation: ["The petal carving echoes the lotuses in the pond, linking the built palace and the garden."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['pond', 'column', 'quatrefoil'],
   },
   {
     id: "carved-ledge",
@@ -256,7 +256,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["A stone ledge with a carved band runs behind her at waist height."], interpretation: ["The ledge separates the terrace from the garden and gives her somewhere to lean while she listens."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['resting-hands', 'red-wall', 'column-base'],
   },
   {
     id: "red-wall",
@@ -267,7 +267,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Below the ledge, a deep red wall fills the space behind her."], interpretation: ["The red wall echoes the colour of her sari, so she almost blends into the palace around her."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['sari', 'carved-ledge', 'steps'],
   },
   {
     id: "pedestal",
@@ -278,7 +278,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["An octagonal stone pedestal with arched panels holds the swan at her height."], interpretation: ["Raising the swan to her eye level makes the meeting feel like a conversation between equals."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['hamsa', 'quatrefoil', 'hanging-leaf'],
   },
   {
     id: "quatrefoil",
@@ -289,7 +289,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Near the bottom of the pedestal, square panels are carved with four-petalled flowers."], interpretation: ["The repeated carved flowers add rhythm and fine detail to the plain stone."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['pedestal', 'column-base', 'pond'],
   },
   {
     id: "steps",
@@ -300,7 +300,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["She stands on pale stone steps that lead down towards the water. A lotus leaf lies on the lowest step."], interpretation: ["The steps lead the eye down and out of the palace towards the garden and the pond."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['feet', 'pond', 'pleats'],
   },
   {
     id: "pond",
@@ -311,7 +311,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["In the lower right, pink lotus buds rise from the dark water of a pond among floating leaves."], interpretation: ["Closed lotus buds can be read as something about to open, like a feeling that has not yet been spoken."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['lotus-leaf', 'column-base', 'garden'],
   },
   {
     id: "garden",
@@ -323,7 +323,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["Behind the terrace, trees in reds, browns and greens fill the background, softly painted."], interpretation: ["The quiet garden gives the scene a private, calm mood, as if this conversation is happening away from the rest of the palace."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['pond', 'column', 'face'],
   },
   {
     id: "signature",
@@ -334,7 +334,7 @@ export const REGIONS: Region[] = [
     ],
     content: { observation: ["In the lower left corner, the painter's signature and a date are painted in small letters."], interpretation: ["A signature this small does not compete with the scene; it quietly records who made the painting and when."], context: [] },
     reviewStatus: 'draft',
-    related: [],
+    related: ['face', 'sari', 'hamsa'],
   },
 ];
 
