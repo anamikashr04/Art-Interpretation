@@ -1,7 +1,7 @@
 import { CALIBRATION } from '../config';
 import type { CalibrationResult, FaceFrame, HeadBaseline } from '../types';
 import type { Rect } from './layout';
-import { fitWithModelSelection, predict, type LabelledSample, type RidgeModel } from './regression';
+import { cleanSamples, fitWithModelSelection, headOnly, predictGaze, type GazeModel, type GazeModelKind, type LabelledSample } from './regression';
 
 /**
  * Calibration procedure.
@@ -79,7 +79,7 @@ export function calibrationTargets(viewport: { width: number; height: number }, 
 export interface CalibrationOutput {
   /** Average head position while calibrating. */
   baseline: HeadBaseline | null;
-  model: RidgeModel;
+  model: GazeModel;
   result: CalibrationResult;
 }
 
@@ -127,6 +127,7 @@ export async function runCalibration(
   signal: AbortSignal,
   overrides: Partial<typeof CALIBRATION> = {},
   focus: Rect | null = null,
+  pointing: 'eyes' | 'head' = 'eyes',
 ): Promise<CalibrationOutput> {
   const C = { ...CALIBRATION, ...overrides };
   frameCount.total = 0;
@@ -149,12 +150,14 @@ export async function runCalibration(
     if (got.length < C.minSamplesPerPoint) {
       throw new CalibrationError('face-lost', 'Your face could not be seen clearly during calibration.');
     }
-    for (const f of got) samples.push({ group: i, features: f, x, y });
+    for (const f of cleanSamples(got)) samples.push({ group: i, features: f, x, y });
   }
 
-  let model: RidgeModel;
+  let model: GazeModel;
   try {
-    model = fitWithModelSelection(samples, C.ridgeLambdas).model;
+    const full = fitWithModelSelection(samples, C.ridgeLambdas).model;
+    const head = fitWithModelSelection(samples.map((s) => ({ ...s, features: headOnly(s.features) })), C.ridgeLambdas).model;
+    model = { kind: pointing === 'head' ? 'head' : 'eyes', full, head };
   } catch {
     throw new CalibrationError('fit-failed', 'The gaze model could not be fitted.');
   }
@@ -165,23 +168,31 @@ export async function runCalibration(
   let errN = 0;
   let paintSum = 0;
   let paintN = 0;
+  const vframes: { f: number[]; x: number; y: number; paint: boolean }[] = [];
   for (let i = 0; i < vpts.length; i++) {
     const { x, y } = vpts[i];
     onTarget({ phase: 'validate', index: i, total: vpts.length, x, y, state: 'settle', attempt: 0 });
     await sleep(C.settleMs, signal);
     onTarget({ phase: 'validate', index: i, total: vpts.length, x, y, state: 'sample', attempt: 0 });
-    const got = await collect(src, C.sampleMs, signal);
-    for (const f of got) {
-      const p = predict(model, f);
-      const e = Math.hypot(p.x - x, p.y - y);
-      errSum += e;
-      errN++;
-      if (focus && targets.inPainting[i]) {
-        paintSum += e;
-        paintN++;
-      }
-    }
+    const got = cleanSamples(await collect(src, C.sampleMs, signal));
+    for (const f of got) vframes.push({ f, x, y, paint: !!(focus && targets.inPainting[i]) });
   }
+  // Try the eye model, the head model and their average; keep the most accurate.
+  let bestKind: GazeModelKind = model.kind;
+  let bestErr = Infinity;
+  for (const kind of ['eyes', 'head', 'blend'] as GazeModelKind[]) {
+    const m = { ...model, kind };
+    let s = 0, n = 0, ps = 0, pn = 0;
+    for (const v of vframes) {
+      const p = predictGaze(m, v.f);
+      const e = Math.hypot(p.x - v.x, p.y - v.y);
+      s += e; n++;
+      if (v.paint) { ps += e; pn++; }
+    }
+    const err = pn ? ps / pn : n ? s / n : Infinity;
+    if (err < bestErr) { bestErr = err; bestKind = kind; errSum = s; errN = n; paintSum = ps; paintN = pn; }
+  }
+  model = { ...model, kind: bestKind };
   if (errN === 0) {
     throw new CalibrationError('face-lost', 'Your face could not be seen during the accuracy check.');
   }
@@ -204,6 +215,8 @@ export async function runCalibration(
       viewport: { ...viewport },
       paintingErrorPx: paintN ? Math.round(paintSum / paintN) : null,
       targetLayout: focus ? 'painting' : 'screen',
+      method: model.kind,
+      pointing,
     },
   };
 }

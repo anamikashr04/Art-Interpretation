@@ -264,3 +264,22 @@ test('calibration targets follow the painting on wide screens (e.g. 1920 x 1080 
   assert.equal(paintingRect(800, 1000), null);
   assert.equal(calibrationTargets({ width: 800, height: 1000 }, null).calibrate.length, 9);
 });
+
+test('head-pointer model: picks up targets from head angles; outlier frames dropped', async () => {
+  const { cleanSamples, fitWithModelSelection, headOnly, predictGaze } = await import('../src/services/regression.ts');
+  const targets = [[100, 100], [500, 100], [900, 100], [100, 500], [500, 500], [900, 500], [100, 900], [500, 900], [900, 900]];
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  const frame = (x: number, y: number) => {
+    const f = new Array(26).fill(0).map(() => rnd() * 0.5); // noisy eyes
+    f[9] = (x - 500) / 2000 + rnd() * 0.002; f[10] = (y - 500) / 2000 + rnd() * 0.002; // yaw, pitch
+    f[15] = 0.5 + f[9] * 0.1; f[16] = 0.5 + f[10] * 0.1; f[17] = 0.1;
+    return f;
+  };
+  const samples = targets.flatMap(([x, y], g) => cleanSamples([...Array(30)].map(() => frame(x, y))).map((features) => ({ group: g, features, x, y })));
+  const full = fitWithModelSelection(samples, [0.01, 0.1, 1]).model;
+  const head = fitWithModelSelection(samples.map((s) => ({ ...s, features: headOnly(s.features) })), [0.01, 0.1, 1]).model;
+  const p = predictGaze({ kind: 'head', full, head }, frame(300, 700));
+  assert.ok(Math.hypot(p.x - 300, p.y - 700) < 40, JSON.stringify(p));
+  const kept = cleanSamples([...Array(20)].map((_, i) => (i === 15 ? frame(5000, 5000) : frame(100, 100))));
+  assert.ok(kept.length < 20 && kept.every((f) => Math.abs(f[9]) < 1));
+});

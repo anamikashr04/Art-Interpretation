@@ -1254,3 +1254,7 @@ dialog.research::backdrop {
   letter-spacing: 0.02em;
   color: var(--ink-2, #cfc8bd);
 }
+
+.pointing { border: 1px solid var(--line, #444); border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+.pointing legend { padding: 0 6px; font-weight: 600; }
+.pointing label { display: block; margin: 8px 0; line-height: 1.5; cursor: pointer; }

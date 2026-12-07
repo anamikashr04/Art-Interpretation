@@ -3,7 +3,7 @@ import { GAZE, HEAD_DRIFT, RECENTRE } from '../config';
 import { paintingRect } from '../services/layout';
 import { runCalibration, type TargetInfo } from '../services/calibration';
 import { EngineError, GazeEngine } from '../services/gazeEngine';
-import { predict, type RidgeModel } from '../services/regression';
+import { predictGaze, type GazeModel } from '../services/regression';
 import { PointFilter } from '../services/smoothing';
 import type { CalibrationResult, FaceFrame, GazeEstimate, HeadBaseline, HeadDrift } from '../types';
 
@@ -19,7 +19,10 @@ type GazeListener = (estimate: GazeEstimate | null, t: number) => void;
 export function useGazeTracking() {
   const engineRef = useRef<GazeEngine | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const modelRef = useRef<RidgeModel | null>(null);
+  const modelRef = useRef<GazeModel | null>(null);
+  const pointingRef = useRef<'eyes' | 'head'>('eyes');
+  /** Recent raw estimates, for click-to-correct. */
+  const rawHist = useRef<{ t: number; x: number; y: number }[]>([]);
   const filterRef = useRef(new PointFilter(GAZE.smoothing.minCutoff, GAZE.smoothing.beta, GAZE.smoothing.dCutoff));
   const gazeListeners = useRef(new Set<GazeListener>());
   const lastFaceAt = useRef(0);
@@ -70,6 +73,7 @@ export function useGazeTracking() {
       const kind: HeadDrift =
         ratio > 1 + HEAD_DRIFT.sizeRatio ? 'closer'
         : ratio < 1 - HEAD_DRIFT.sizeRatio ? 'further'
+        : pointingRef.current === 'head' ? null // turning the head is how the visitor points
         : Math.abs(q.yaw - b.yaw) > HEAD_DRIFT.angle || Math.abs(q.pitch - b.pitch) > HEAD_DRIFT.angle ? 'turned'
         : Math.hypot(q.cx - b.cx, q.cy - b.cy) > HEAD_DRIFT.shift ? 'moved'
         : null;
@@ -99,7 +103,9 @@ export function useGazeTracking() {
     if (!model || gazeListeners.current.size === 0) return;
     let estimate: GazeEstimate | null = null;
     if (frame.features) {
-      const raw = predict(model, frame.features);
+      const raw = predictGaze(model, frame.features);
+      rawHist.current.push({ t: frame.t, x: raw.x, y: raw.y });
+      while (rawHist.current.length && frame.t - rawHist.current[0].t > 1000) rawHist.current.shift();
       rawSink.current?.(raw);
       const p = { x: raw.x - biasRef.current.x, y: raw.y - biasRef.current.y };
       const w = window.innerWidth, h = window.innerHeight, tol = GAZE.offscreenTolerance;
@@ -162,13 +168,14 @@ export function useGazeTracking() {
     [onFrame],
   );
 
-  const calibrate = useCallback(async (onTarget: (t: TargetInfo) => void, signal: AbortSignal) => {
+  const calibrate = useCallback(async (onTarget: (t: TargetInfo) => void, signal: AbortSignal, pointing: 'eyes' | 'head' = 'eyes') => {
+    pointingRef.current = pointing;
     const engine = engineRef.current;
     if (!engine) throw new Error('Engine not ready');
     modelRef.current = null;
     setCalibration(null);
     const vw = window.innerWidth, vh = window.innerHeight;
-    const out = await runCalibration(engine, { width: vw, height: vh }, onTarget, signal, {}, paintingRect(vw, vh));
+    const out = await runCalibration(engine, { width: vw, height: vh }, onTarget, signal, {}, paintingRect(vw, vh), pointing);
     modelRef.current = out.model;
     baselineRef.current = out.baseline;
     biasRef.current = { x: 0, y: 0 };
@@ -220,6 +227,20 @@ export function useGazeTracking() {
     setDrift(null);
     filterRef.current.reset();
     return Math.round(Math.hypot(biasRef.current.x, biasRef.current.y));
+  }, []);
+
+  /**
+   * Click-to-correct: when the visitor clicks a point while gaze is on, they
+   * are almost certainly looking at it. Half of the gap between the recent
+   * estimate and the click is added to the offset correction.
+   */
+  const nudge = useCallback((cx: number, cy: number) => {
+    const h = rawHist.current.filter((r) => rawHist.current.length && rawHist.current[rawHist.current.length - 1].t - r.t <= 500);
+    if (!modelRef.current || h.length < 3) return;
+    const mx = h.reduce((s, r) => s + r.x, 0) / h.length;
+    const my = h.reduce((s, r) => s + r.y, 0) / h.length;
+    const b = biasRef.current;
+    biasRef.current = { x: b.x * 0.5 + (mx - cx) * 0.5, y: b.y * 0.5 + (my - cy) * 0.5 };
   }, []);
 
   const subscribeGaze = useCallback((l: GazeListener) => {
@@ -285,6 +306,7 @@ export function useGazeTracking() {
     calibration,
     drift,
     recentre,
+    nudge,
     hasModel: calibration !== null,
     delegate,
     init,

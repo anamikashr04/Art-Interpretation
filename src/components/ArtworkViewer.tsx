@@ -22,6 +22,8 @@ interface Props {
   selectedId: string | null;
   flash: { regionId: string; key: number } | null;
   onSelect: (regionId: string) => void;
+  /** Screen point of a click on the painting (used to correct gaze). */
+  onPoint?: (x: number, y: number) => void;
   debug: DebugInfo | null;
 }
 
@@ -47,7 +49,7 @@ function centroid(region: Region) {
  * pointer mapping. Region boundaries are invisible until a region is being
  * looked at (or hovered), when it is outlined and the rest is dimmed slightly.
  */
-export function ArtworkViewer({ regions, frameRef, highlightRef, selectedId, flash, onSelect, debug }: Props) {
+export function ArtworkViewer({ regions, frameRef, highlightRef, selectedId, flash, onSelect, onPoint, debug }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const groupRefs = useRef(new Map<string, SVGGElement>());
   const current = useRef<{ id: string | null; s: number }>({ id: null, s: 0 });
@@ -126,6 +128,7 @@ export function ArtworkViewer({ regions, frameRef, highlightRef, selectedId, fla
             data-hover={hovering}
             style={{ width: size.w, height: size.h }}
             onClick={(e) => {
+              onPoint?.(e.clientX, e.clientY);
               const r = pointToRegion(e.clientX, e.clientY);
               if (r) onSelect(r.id);
             }}

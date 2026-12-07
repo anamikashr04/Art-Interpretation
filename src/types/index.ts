@@ -129,6 +129,10 @@ export interface CalibrationResult {
   paintingErrorPx: number | null;
   /** Where the calibration targets were placed. */
   targetLayout: 'painting' | 'screen';
+  /** Which fitted model won the accuracy check. */
+  method?: 'eyes' | 'head' | 'blend';
+  /** How the visitor was asked to point during calibration. */
+  pointing?: 'eyes' | 'head';
 }
 
 /** Average head position during calibration; used to notice when the visitor moves away from it. */

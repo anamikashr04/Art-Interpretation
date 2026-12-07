@@ -130,3 +130,49 @@ export function fitWithModelSelection(samples: LabelledSample[], lambdas: number
   );
   return { model, cvErrorPx: bestErr };
 }
+
+/**
+ * Indices of the head-only features in the feature vector (head angles,
+ * head translation, nose tip, eye width as distance). Used for the head-pointer
+ * model, which is far more stable on laptop webcams than iris position.
+ */
+export const HEAD_FEATURES = [9, 10, 11, 12, 13, 15, 16, 17];
+
+export type GazeModelKind = 'eyes' | 'head' | 'blend';
+
+/** Two fitted models and which one (or their average) is used. */
+export interface GazeModel {
+  kind: GazeModelKind;
+  full: RidgeModel;
+  head: RidgeModel;
+}
+
+export const headOnly = (f: number[]) => HEAD_FEATURES.map((i) => f[i]);
+
+export function predictGaze(m: GazeModel, f: number[]): { x: number; y: number } {
+  if (m.kind === 'eyes') return predict(m.full, f);
+  const h = predict(m.head, headOnly(f));
+  if (m.kind === 'head') return h;
+  const e = predict(m.full, f);
+  return { x: (e.x + h.x) / 2, y: (e.y + h.y) / 2 };
+}
+
+/**
+ * Drop unreliable frames from one target's samples: the first part of the
+ * window (the eyes may still be moving) and frames far from the median.
+ */
+export function cleanSamples(frames: number[][], skipFrac = 0.2, k = 3): number[][] {
+  const kept = frames.slice(Math.floor(frames.length * skipFrac));
+  if (kept.length < 6) return kept;
+  const d = kept[0].length;
+  const med: number[] = [], mad: number[] = [];
+  for (let j = 0; j < d; j++) {
+    const v = kept.map((f) => f[j]).sort((a, b) => a - b);
+    const m = v[Math.floor(v.length / 2)];
+    const a = v.map((x) => Math.abs(x - m)).sort((p, q) => p - q);
+    med.push(m);
+    mad.push(a[Math.floor(a.length / 2)] * 1.4826 + 1e-9);
+  }
+  const out = kept.filter((f) => [0, 1, 2, 3, 9, 10].every((j) => Math.abs(f[j] - med[j]) <= k * mad[j]));
+  return out.length >= Math.max(4, kept.length * 0.5) ? out : kept;
+}

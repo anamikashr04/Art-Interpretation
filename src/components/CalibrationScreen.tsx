@@ -3,7 +3,7 @@ import { CalibrationError, type TargetInfo } from '../services/calibration';
 import type { CalibrationResult } from '../types';
 
 interface Props {
-  calibrate: (onTarget: (t: TargetInfo) => void, signal: AbortSignal) => Promise<CalibrationResult>;
+  calibrate: (onTarget: (t: TargetInfo) => void, signal: AbortSignal, pointing?: 'eyes' | 'head') => Promise<CalibrationResult>;
   facePresent: boolean;
   onLog: (status: string, data?: Record<string, string | number | boolean | null>) => void;
   onContinue: () => void;
@@ -27,6 +27,21 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
   const [result, setResult] = useState<CalibrationResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [pointing, setPointing] = useState<'eyes' | 'head'>(() => {
+    try {
+      return localStorage.getItem('artsee:pointing') === 'eyes' ? 'eyes' : 'head';
+    } catch {
+      return 'head';
+    }
+  });
+  const choose = (v: 'eyes' | 'head') => {
+    setPointing(v);
+    try {
+      localStorage.setItem('artsee:pointing', v);
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
   const start = async () => {
     // Calibrate in full screen so the window does not change size afterwards.
@@ -45,11 +60,13 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
     setPhase('running');
     onLog('started');
     try {
-      const r = await calibrate(setTarget, ac.signal);
+      const r = await calibrate(setTarget, ac.signal, pointing);
       setResult(r);
       setPhase('result');
       onLog('completed', {
         validationMeanErrorPx: r.meanErrorPx,
+        method: r.method ?? 'eyes',
+        pointing,
         validationMeanErrorPctOfDiagonal: r.meanErrorPct,
         faceFramePct: r.faceFramePct,
         calibrationPoints: r.pointsUsed,
@@ -98,7 +115,7 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
         <p className="calib-progress" role="status" aria-live="polite">
           {target
             ? target.phase === 'calibrate'
-              ? `Look at the dot. Point ${target.index + 1} of ${target.total}${target.attempt > 0 ? ' (trying again)' : ''}.`
+              ? `${pointing === 'head' ? 'Point your nose at the dot' : 'Look at the dot'}. Point ${target.index + 1} of ${target.total}${target.attempt > 0 ? ' (trying again)' : ''}.`
               : `Checking accuracy. Point ${target.index + 1} of ${target.total}.`
             : 'Preparing…'}
           {!facePresent && ' Your face is not visible right now.'} Press Esc to stop.
@@ -113,8 +130,17 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
         {phase === 'intro' && (
           <>
             <h2>Calibrate eye tracking</h2>
-            <p className="lead">Dots will appear one at a time, mostly where the painting will be, and a few on the right where the text appears. Look at the centre of each dot until it moves. You do not need to click.</p>
-            <p>It takes about 40 seconds. Keep your head as still as you comfortably can, and stay in this position afterwards: move your eyes, not your head, when you look at the text on the right.</p>
+            <p className="lead">Dots will appear one at a time, mostly where the painting will be. You do not need to click.</p>
+            <fieldset className="pointing">
+              <legend>How will you point?</legend>
+              <label>
+                <input type="radio" name="pointing" checked={pointing === 'head'} onChange={() => choose('head')} /> <strong>With my head</strong> (recommended on a laptop): gently turn your head so your nose points at each dot, as if your face were a torch.
+              </label>
+              <label>
+                <input type="radio" name="pointing" checked={pointing === 'eyes'} onChange={() => choose('eyes')} /> <strong>With my eyes</strong>: keep your head still and move only your eyes. Needs very good light.
+              </label>
+            </fieldset>
+            <p>It takes about 40 seconds. Afterwards, point the same way you did here.</p>
             <div className="actions">
               <button className="btn btn-primary" onClick={start} autoFocus>
                 Start
@@ -133,6 +159,7 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
             <p className="lead">
               In the accuracy check{result.targetLayout === 'painting' ? ' on the painting' : ''}, the estimate was on average about {result.meanErrorPx} px from each
               dot ({result.meanErrorPct}% of the screen diagonal).
+              {result.method && ` Best result: ${result.method === 'head' ? 'head pointing' : result.method === 'blend' ? 'eyes and head together' : 'eye movement'}.`}
             </p>
             <p className={`quality quality-${result.meanErrorPct <= GOOD_PCT ? 'good' : result.meanErrorPct <= FAIR_PCT ? 'fair' : 'poor'}`}>
               {result.meanErrorPct <= GOOD_PCT
@@ -144,8 +171,10 @@ export function CalibrationScreen({ calibrate, facePresent, onLog, onContinue, o
             <p>
               {result.faceFramePct < 60 && `Your face was only detected in ${result.faceFramePct}% of camera frames. Better light on your face usually helps. `}
               {result.meanErrorPct > SUGGEST_RETRY_PCT
-                ? 'To improve it: sit facing the screen with light in front of you, keep your face inside the oval, follow each dot with your eyes, and keep your head still. Then calibrate again, or continue and select details by hand.'
-                : 'Webcam eye tracking is approximate. You can always select details by hand as well.'}
+                ? pointing === 'eyes'
+                  ? 'To improve it, calibrate again and choose "With my head": laptop webcams track head turns far more reliably than eye movements. Light in front of you and your face inside the oval also help.'
+                  : 'To improve it: light in front of you, face inside the oval, and turn your head a little more so your nose clearly points at each dot. Then calibrate again, or continue and select details by hand.'
+                : 'Webcam tracking is approximate. If a detail opens in the wrong place, click the right spot once: ArtSee learns from the click.'}
             </p>
             <div className="actions">
               <button className="btn btn-primary" onClick={onContinue} autoFocus>

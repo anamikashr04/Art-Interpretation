@@ -516,6 +516,7 @@ export default function App() {
         selectedId={selectedId}
         flash={flash}
         onSelect={(id) => select(id, 'manual', { method: 'pointer' satisfies ManualMethod })}
+        onPoint={mode === 'gaze' ? tracking.nudge : undefined}
         debug={RESEARCHER ? debug : null}
       />
       <Reader
