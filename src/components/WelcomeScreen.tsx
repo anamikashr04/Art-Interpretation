@@ -12,6 +12,7 @@ export function WelcomeScreen({ onBegin }: Props) {
         <h1>
           <img className="brand-logo" src={assetUrl('images/artsee-logo.png')} alt="ArtSee" />
         </h1>
+        <p className="subtitle">Interactive Museum Experiences for Young Adults</p>
         <p className="artline">
           {ARTWORK.title} · {ARTWORK.artist}, {ARTWORK.year}
         </p>

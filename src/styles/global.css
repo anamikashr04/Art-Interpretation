@@ -1247,3 +1247,10 @@ dialog.research::backdrop {
   line-height: 1.6;
   color: var(--ink-3);
 }
+
+.subtitle {
+  margin-top: 6px;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  color: var(--ink-2, #cfc8bd);
+}

@@ -1,4 +1,4 @@
-# ArtSee · Prototype 1
+# ArtSee: Interactive Museum Experiences for Young Adults
 
 A gaze-responsive art interpretation prototype for **Hamse Damayanti** (Raja Ravi Varma, 1899).
 M.Des Capstone Project, NIFT Mumbai. Research artefact for controlled participant testing.
@@ -9,7 +9,7 @@ Look at a detail of the painting; when your attention rests on it (about 1.8 s) 
 
 1. Upload **all** files in this folder, including the hidden `.github` folder (it holds the deploy workflow). The easiest way is the command line:
    ```bash
-   cd drishti
+   cd art-interpretation
    git init && git add . && git commit -m "ArtSee prototype"
    git branch -M main
    git remote add origin https://github.com/anamikashr04/Art-Interpretation.git
