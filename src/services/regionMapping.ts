@@ -102,3 +102,45 @@ export function findCandidate(
   }
   return isInsideArtwork(p) ? hitTest(regions, p) : null;
 }
+
+/**
+ * Lenient ("area cursor") candidate: instead of testing one point, the gaze
+ * estimate is treated as a circle of radius `radius` (fraction of artwork
+ * width) and the region covering most of it wins. Webcam estimates are
+ * scattered, so this opens the detail the visitor is near rather than
+ * missing by a few pixels. The current candidate is kept while it still
+ * covers at least 60% of the winner's share (hysteresis).
+ */
+export function areaCandidate(
+  regions: Region[],
+  p: ArtPoint,
+  stickyId: string | null,
+  radius: number,
+  aspect: number,
+): Region | null {
+  const votes = new Map<string, number>();
+  const add = (q: ArtPoint, w: number) => {
+    if (!isInsideArtwork(q)) return;
+    const r = hitTest(regions, q);
+    if (r) votes.set(r.id, (votes.get(r.id) ?? 0) + w);
+  };
+  add(p, 3);
+  for (const k of [0.5, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (k === 1 ? Math.PI / 8 : 0);
+      add({ x: p.x + Math.cos(a) * radius * k, y: p.y + (Math.sin(a) * radius * k) / aspect }, k === 1 ? 1 : 1.5);
+    }
+  }
+  if (!votes.size) return null;
+  let best: string | null = null, bestV = 0;
+  for (const [id, v] of votes) {
+    const pr = regions.find((r) => r.id === id)?.priority ?? 0;
+    const score = v * (1 + pr * 0.4); // small, high-priority details win when the area touches them
+    if (score > bestV) { bestV = score; best = id; }
+  }
+  if (stickyId && votes.has(stickyId)) {
+    const pr = regions.find((r) => r.id === stickyId)?.priority ?? 0;
+    if (votes.get(stickyId)! * (1 + pr * 0.4) >= bestV * 0.6) best = stickyId;
+  }
+  return regions.find((r) => r.id === best) ?? null;
+}

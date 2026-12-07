@@ -14,6 +14,8 @@ export interface DwellOptions {
   dwellMs: number;
   gapToleranceMs: number;
   cooldownMs: number;
+  /** A different region for less than this long is treated as noise (default: gapToleranceMs). */
+  switchToleranceMs?: number;
 }
 
 export interface DwellTrigger {
@@ -52,7 +54,7 @@ export class DwellDetector {
     if (valid && candidateId) {
       if (candidateId === this.candidate) {
         this.lastSeen = now;
-      } else if (this.candidate && now - this.lastSeen <= this.opts.gapToleranceMs) {
+      } else if (this.candidate && now - this.lastSeen <= (this.opts.switchToleranceMs ?? this.opts.gapToleranceMs)) {
         // A different region for a moment: treat as noise until the gap tolerance passes.
         return null;
       } else {

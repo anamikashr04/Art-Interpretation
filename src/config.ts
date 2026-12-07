@@ -9,7 +9,7 @@ export const APP_VERSION = '0.1.0-prototype1';
  */
 export const DEFAULT_SETTINGS: AppSettings = {
   /** Stable attention needed before an interpretation opens. Spec: about 1.5 to 2 s. */
-  dwellMs: 1800,
+  dwellMs: 1300,
   /** After an interpretation opens, gaze cannot replace it for this long. */
   readingHoldMs: 4000,
   /** Minimum gap between two gaze-triggered selections. */
@@ -24,18 +24,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const GAZE = {
   /** Brief gaps (blinks, noisy frames) shorter than this do not reset dwell. */
-  dwellGapToleranceMs: 300,
+  dwellGapToleranceMs: 600,
+  /** A glance at a neighbouring detail shorter than this does not reset dwell. */
+  dwellSwitchToleranceMs: 250,
+  /** Lenient selection: radius of the gaze area = calibration error x this, clamped (px). */
+  areaRadiusOfError: 0.6,
+  areaRadiusMinPx: 35,
+  areaRadiusMaxPx: 140,
   /** Hysteresis: the current candidate is kept while gaze stays within this
    *  distance of it (fraction of artwork width). */
   regionMargin: 0.06,
   /** Tracking is reported as temporarily unavailable after this long without a usable face. */
-  lostAfterMs: 1500,
+  lostAfterMs: 2500,
   /** Frames with a face required before calibration can begin. */
   faceFramesRequired: 15,
   /** Predictions further than this fraction outside the viewport are treated as invalid. */
-  offscreenTolerance: 0.25,
+  offscreenTolerance: 0.4,
   /** One Euro filter parameters for smoothing gaze estimates (pixels). */
-  smoothing: { minCutoff: 0.6, beta: 0.003, dCutoff: 1.0 },
+  smoothing: { minCutoff: 0.4, beta: 0.002, dCutoff: 1.0 },
 };
 
 /**
@@ -72,7 +78,7 @@ export const CALIBRATION = {
   /** Sampling window per target. */
   sampleMs: 1000,
   /** Minimum usable face frames per target. */
-  minSamplesPerPoint: 8,
+  minSamplesPerPoint: 6,
   /** A target is retried this many times if too few samples were collected. */
   maxRetriesPerPoint: 2,
   /** Ridge penalties tried during leave-one-target-out model selection. */

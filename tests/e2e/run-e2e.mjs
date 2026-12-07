@@ -246,7 +246,7 @@ const browser = await chromium.launch({
   await page.waitForSelector('.reader h2:has-text("The Hamsa")', { timeout: 8000 });
   const latency = Date.now() - t0;
   check('steady gaze on the Hamsa opens it automatically', true, `${latency} ms`);
-  check('dwell needed (no instant trigger)', latency >= 1500, `${latency} ms`);
+  check('dwell needed (no instant trigger)', latency >= 1000, `${latency} ms`);
   check('opened-by label says gaze', (await page.locator('.detail-origin').innerText()) === 'Opened by your gaze');
   await page.screenshot({ path: `${SHOTS}/11-gaze-hamsa.png` });
   check('camera self-view shown during gaze mode', await page.locator('.selfview video').isVisible());
@@ -300,11 +300,11 @@ const browser = await chromium.launch({
     await page.evaluate((t) => (window.__SIM__ = { target: t }), i % 2 ? garden : arch);
     await page.waitForTimeout(500);
   }
-  check('rapid switching between regions does not trigger', (await page.locator('.reader h2').innerText()) === 'Jewellery');
+  { const h = await page.locator('.reader h2').innerText(); check('rapid switching between regions does not trigger', h === 'Jewellery', h); }
 
   // Face lost
   await page.evaluate(() => (window.__SIM__ = { facePresent: false }));
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3500);
   const pill = await page.locator('.reader-status').innerText();
   check('tracking temporarily unavailable shown when face lost', pill.toLowerCase().includes('not visible'), pill);
   check('last interpretation retained when tracking lost', (await page.locator('.reader h2').innerText()) === 'Jewellery');
@@ -336,7 +336,7 @@ const browser = await chromium.launch({
   check('export contains no coordinates, landmarks or video', !/"(x|y|landmarks|features|frame|image)"\s*:/.test(keys));
   const evs = exported.sessions[0].events;
   const gazeEv = evs.filter((e) => e.type === 'region_selected_gaze');
-  check('gaze events carry dwell durations', gazeEv.length >= 3 && gazeEv.every((e) => e.data.dwellMs >= 1500), gazeEv.map((e) => e.data.dwellMs).join(','));
+  check('gaze events carry dwell durations', gazeEv.length >= 3 && gazeEv.every((e) => e.data.dwellMs >= 1200), gazeEv.map((e) => e.data.dwellMs).join(','));
   check('lock events logged', evs.filter((e) => e.type === 'gaze_lock').length === 2);
   check('tracking loss logged', evs.some((e) => e.type === 'tracking_error' && e.data.kind === 'face_not_visible'));
   check('calibration result logged', evs.some((e) => e.type === 'calibration' && e.data.status === 'completed'));

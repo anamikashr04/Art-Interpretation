@@ -283,3 +283,15 @@ test('head-pointer model: picks up targets from head angles; outlier frames drop
   const kept = cleanSamples([...Array(20)].map((_, i) => (i === 15 ? frame(5000, 5000) : frame(100, 100))));
   assert.ok(kept.length < 20 && kept.every((f) => Math.abs(f[9]) < 1));
 });
+
+test('lenient area selection: an estimate just outside a small detail still selects it', async () => {
+  const { areaCandidate, hitTest } = await import('../src/services/regionMapping.ts');
+  const { REGIONS } = await import('../src/data/regions.ts');
+  const { ARTWORK } = await import('../src/data/artwork.ts');
+  const aspect = ARTWORK.naturalWidth / ARTWORK.naturalHeight;
+  // A point a little left of the swan's head, on the garden.
+  const p = { x: 474 / 690, y: 300 / 1200 };
+  assert.notEqual(hitTest(REGIONS, p)?.id, 'hamsa-head');
+  // Selects the swan (head or body) rather than the garden behind it.
+  assert.ok(['hamsa-head', 'hamsa'].includes(areaCandidate(REGIONS, p, null, 40 / 690, aspect)?.id ?? ''));
+});

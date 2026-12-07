@@ -17,7 +17,7 @@ import { useGazeTracking } from './hooks/useGazeTracking';
 import { useNarration } from './hooks/useNarration';
 import { DwellDetector } from './services/dwell';
 import { recommend } from './services/recommendationEngine';
-import { findCandidate, viewportToArtwork } from './services/regionMapping';
+import { areaCandidate, viewportToArtwork } from './services/regionMapping';
 import { sessionLogger } from './services/sessionLogger';
 import type { AppSettings, ExplorationEntry, InteractionSource, Lang, ManualMethod, TrackingState } from './types';
 
@@ -30,7 +30,12 @@ const ASPECT = ARTWORK.naturalHeight / ARTWORK.naturalWidth;
 function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.settings);
-    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) };
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<AppSettings>;
+      // Older versions saved a 1800 ms dwell; move them to the new, more lenient default.
+      if (saved.dwellMs !== undefined && saved.dwellMs >= 1800) delete saved.dwellMs;
+      return { ...DEFAULT_SETTINGS, ...saved };
+    }
   } catch {
     /* storage unavailable */
   }
@@ -54,10 +59,12 @@ export default function App() {
   /** One-dot re-centre in progress: the dot position on screen. */
   const [recentreDot, setRecentreDot] = useState<{ x: number; y: number } | null>(null);
   const recentringRef = useRef(false);
+  const calibrationErrRef = useRef<number | null>(null);
   const recentreAbort = useRef<AbortController | null>(null);
 
   const camera = useCamera();
   const tracking = useGazeTracking();
+  calibrationErrRef.current = tracking.calibration?.meanErrorPx ?? null;
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const markerRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +73,7 @@ export default function App() {
   const selectedAtRef = useRef(0);
   const lockedRef = useRef(false);
   const settingsRef = useRef(settings);
-  const detectorRef = useRef(new DwellDetector({ dwellMs: settings.dwellMs, gapToleranceMs: GAZE.dwellGapToleranceMs, cooldownMs: settings.cooldownMs }));
+  const detectorRef = useRef(new DwellDetector({ dwellMs: settings.dwellMs, gapToleranceMs: GAZE.dwellGapToleranceMs, switchToleranceMs: GAZE.dwellSwitchToleranceMs, cooldownMs: settings.cooldownMs }));
   const lastDebugAt = useRef(0);
 
   selectedRef.current = selectedId;
@@ -149,10 +156,15 @@ export default function App() {
       let onPainting = false;
       const frame = frameRef.current;
       if (est && frame) {
-        const p = viewportToArtwork(est.x, est.y, frame.getBoundingClientRect());
+        const rect = frame.getBoundingClientRect();
+        const p = viewportToArtwork(est.x, est.y, rect);
         if (p) {
-          onPainting = p.x >= -0.03 && p.x <= 1.03 && p.y >= -0.02 && p.y <= 1.02;
-          candidateId = findCandidate(REGIONS, p, detector.progress(t).candidateId, GAZE.regionMargin, ASPECT)?.id ?? null;
+          onPainting = p.x >= -0.08 && p.x <= 1.08 && p.y >= -0.05 && p.y <= 1.05;
+          // Lenient selection: the larger the calibration error, the larger the gaze "area".
+          const errPx = calibrationErrRef.current ?? 80;
+          const rPx = Math.min(GAZE.areaRadiusMaxPx, Math.max(GAZE.areaRadiusMinPx, errPx * GAZE.areaRadiusOfError));
+          const cp = { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) };
+          candidateId = onPainting ? areaCandidate(REGIONS, cp, detector.progress(t).candidateId, rPx / rect.width, ASPECT)?.id ?? null : null;
         }
       }
       // The painting is the only tracking area: outline it while gaze is on it.
